@@ -328,16 +328,16 @@ flowchart LR
     ADM --> UC_VERIF_PAY
     ADM --> UC_KONVERSI
 
-    UC_PMB -. "<<include>>" .-> UC_VAL_BERKAS
-    UC_PMB -. "<<include>>" .-> UC_PAY
-    UC_KRS -. "<<include>>" .-> UC_VAL_KRS
-    UC_KRS -. "<<include>>" .-> UC_VERIF_PAY
-    UC_TRANSKRIP -. "<<include>>" .-> UC_IPK
+    UC_PMB -. "«include»" .-> UC_VAL_BERKAS
+    UC_PMB -. "«include»" .-> UC_PAY
+    UC_KRS -. "«include»" .-> UC_VAL_KRS
+    UC_KRS -. "«include»" .-> UC_VERIF_PAY
+    UC_TRANSKRIP -. "«include»" .-> UC_IPK
 
-    UC_REVISI -. "<<extend>>" .-> UC_PMB
-    UC_TOLAK -. "<<extend>>" .-> UC_APPROVE
-    UC_KARTU -. "<<extend>>" .-> UC_APPROVE
-    UC_KARTU -. "<<extend>>" .-> UC_PAY
+    UC_REVISI -. "«extend»" .-> UC_PMB
+    UC_TOLAK -. "«extend»" .-> UC_APPROVE
+    UC_KARTU -. "«extend»" .-> UC_APPROVE
+    UC_KARTU -. "«extend»" .-> UC_PAY
 ```
 
 ---
