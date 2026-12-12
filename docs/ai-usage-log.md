@@ -49,3 +49,17 @@ Salinan lengkap seluruh prompt tersimpan di [minggu-1-prompts.md](../prompts/min
 2. **Eliminasi God Object & Penegakan SRP/OCP/DIP**: Memecah 11 method pada `Mahasiswa` dan mengekstrak validasi KRS ke Strategy Pattern (`ValidationRule`) membuat penambahan aturan akademik baru tidak memodifikasi kode inti dan mudah diuji secara unit.
 3. **Kelengkapan *Alternate Flow* pada Sequence Diagram**: Dalam sistem produksi, kegagalan berkas PMB, tagihan kadaluarsa, atau pelanggaran aturan KRS (prasyarat, SKS > 24, double enrollment, jadwal bentrok) adalah skenario harian yang wajib memiliki jalur pemulihan (*status `Draft`*, notifikasi revisi, atau pembatalan transaksi) agar tidak menghasilkan data korup (*orphan state*).
 4. **Traceability & Sinkronisasi Cross-Diagram**: Setiap panggilan pesan (*message call*) pada Sequence Diagram harus dapat dipetakan secara langsung ke method pada Class Diagram. Tanpa sinkronisasi (`SistemPMB`, `PaymentService`, `NotificationService`, `KRSController`, `cekJadwalBentrok()`, `konversiKeMahasiswa()`), implementasi kode pada Minggu 3–16 akan mengalami ketidaksesuaian kontrak antar modul.
+
+---
+
+## 4. Minggu 3 — Implementasi Modul PMB (FastAPI, SQLAlchemy, Alembic & Pytest)
+
+Salinan lengkap prompt Minggu 3 tersimpan di [prompts/minggu-3-prompts.md](../prompts/minggu-3-prompts.md).
+
+### Perbandingan Kode Awal AI vs Perbaikan Manual (Minggu 3)
+
+| Aspek Implementasi | Output Awal AI | Perbaikan Manual / Refactoring | Alasan Teknis |
+| :--- | :--- | :--- | :--- |
+| **HTTP Status Validasi Input (`422` vs `400`)** | FastAPI + Pydantic secara default mengembalikan `422 Unprocessable Entity` ketika format email atau nomor telepon Indonesia gagal validasi. | Menambahkan custom `@app.exception_handler(RequestValidationError)` di `app/main.py` untuk mengembalikan `400 Bad Request` dengan daftar field error terstruktur. | Memenuhi spesifikasi kontrak API dan test case (`test_invalid_phone_format` & `test_invalid_email_format` mengharapkan `400`). |
+| **Locking & Idempotency `generate_nim()`** | Implementasi awal menyisipkan raw SQL `BEGIN IMMEDIATE` di dalam session SQLAlchemy yang sudah memiliki transaksi aktif, rawan bentrok transaksi pada SQLite. | Menggunakan `threading.Lock()` in-process + `SELECT ... WITH FOR UPDATE` untuk PostgreSQL/MySQL, transaksi standar SQLAlchemy untuk SQLite, retry dengan `db.rollback()` pada `IntegrityError`, serta pengecekan idempotent (`status == approved and nim`). | Menjamin *thread-safety*, mencegah NIM ganda saat *concurrent approval*, sekaligus menjaga kompatibilitas penuh dengan sesi transaksi SQLAlchemy. |
+| **Isolasi Fixture Database `pytest`** | Menggunakan `with TestClient(app)` secara langsung memicu event `lifespan` yang menyentuh file `pmb.db` produksi dan berisiko menimbulkan lock. | Menggunakan `sqlite:///:memory:` dengan `StaticPool`, override dependency `get_db`, `TestClient(app)` yang ditutup eksplisit di `finally`, serta `db.close()` + `drop_all()` per test. | Memastikan setiap unit test berjalan cepat (1.68s untuk 18 test), deterministik, terisolasi 100%, dan mencapai **90% test coverage**. |

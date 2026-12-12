@@ -54,6 +54,48 @@ Arsitektur **SEVIMA-Mini** dirancang menggunakan pendekatan **OOAD**, prinsip **
 ### Dokumentasi & Laporan
 - [Prompt Engineering Minggu 1](prompts/minggu-1-prompts.md)
 - [Prompt Engineering Minggu 2](prompts/minggu-2-prompts.md)
+- [Prompt Engineering Minggu 3](prompts/minggu-3-prompts.md)
+- [AI Usage Log & OPAR Charter](prompts/ai-usage-log.md)
 - [AI Usage Log & Analisis Revisi](docs/ai-usage-log.md)
 - [Architecture Decision Record (ADR)](docs/ADR-architecture-decisions.md)
 - [Laporan Final UML Diagram](docs/Final-UML-diagram.md)
+
+---
+
+## Panduan Menjalankan Modul PMB (Minggu 3 — FastAPI)
+
+### 1. Instalasi Dependencies
+```bash
+pip install -r requirements.txt
+```
+
+### 2. Migrasi Database (Alembic)
+```bash
+# Terapkan migrasi terbaru
+alembic upgrade head
+
+# Uji rollback migrasi (opsional)
+alembic downgrade -1
+alembic upgrade head
+```
+
+### 3. Menjalankan Server FastAPI & Swagger UI
+```bash
+uvicorn app.main:app --reload
+```
+- **API Base URL**: `http://127.0.0.1:8000`
+- **Swagger UI (Dokumentasi Interaktif)**: `http://127.0.0.1:8000/docs`
+- Saat startup pertama kali, aplikasi otomatis melakukan *seeding* 3 program studi default (`001` Teknik Informatika, `002` Sistem Informasi, `003` Teknik Elektro).
+
+### 4. Daftar Endpoint REST API (`/api/pmb`)
+| Method | Endpoint | Deskripsi | Status Code |
+| :---: | :--- | :--- | :--- |
+| `POST` | `/api/pmb/register` | Registrasi calon mahasiswa baru (status awal `pending`) | `201`, `400`, `404`, `409` |
+| `GET` | `/api/pmb/status/{id}` | Cek detail pendaftaran, status, dan NIM | `200`, `404` |
+| `PUT` | `/api/pmb/approve/{id}` | Approve pendaftar & generate NIM otomatis (idempotent) | `200`, `400`, `404` |
+| `GET` | `/api/pmb/stats` | Ringkasan statistik pendaftar (status, jalur masuk, prodi) | `200` |
+
+### 5. Menjalankan Unit Tests & Coverage
+```bash
+pytest tests/ -v --cov=app --cov-report=term-missing
+```
