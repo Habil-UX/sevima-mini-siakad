@@ -1,21 +1,25 @@
 import enum
-from datetime import time
+from datetime import datetime, time, timezone
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
+    DateTime,
     Enum,
     Float,
     ForeignKey,
     Integer,
     String,
     Table,
+    Text,
     Time,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.services.krs_exceptions import TransitionError
 
 
 class KRSStatus(str, enum.Enum):
@@ -23,6 +27,14 @@ class KRSStatus(str, enum.Enum):
     SUBMITTED = "SUBMITTED"
     APPROVED = "APPROVED"
     REVISION = "REVISION"
+
+
+# Transition Table: (current_status, actor_role) -> allowed target statuses
+KRS_TRANSITION_TABLE: dict[tuple[KRSStatus, str], set[KRSStatus]] = {
+    (KRSStatus.DRAFT, "mahasiswa"): {KRSStatus.SUBMITTED},
+    (KRSStatus.SUBMITTED, "dosen_pa"): {KRSStatus.APPROVED, KRSStatus.REVISION},
+    (KRSStatus.REVISION, "mahasiswa"): {KRSStatus.SUBMITTED},
+}
 
 
 prerequisite_table = Table(
@@ -77,13 +89,28 @@ class KRS(Base):
     nim: Mapped[str] = mapped_column(
         String(12), ForeignKey("calon_mahasiswa.nim", ondelete="RESTRICT"), nullable=False
     )
-    semester: Mapped[str] = mapped_column(String(5), nullable=False)  # contoh: "20251"
+    semester: Mapped[str] = mapped_column(String(5), nullable=False)
     status: Mapped[KRSStatus] = mapped_column(
         Enum(KRSStatus, name="krs_status_enum", create_constraint=True),
         default=KRSStatus.DRAFT,
         nullable=False,
     )
     dosen_pa_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+    catatan_revisi: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __mapper_args__ = {"version_id_col": version}
 
     details: Mapped[list["KRSDetail"]] = relationship(
         "KRSDetail",
@@ -91,6 +118,38 @@ class KRS(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+    audit_logs: Mapped[list["KRSAuditLog"]] = relationship(
+        "KRSAuditLog",
+        back_populates="krs",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+    notifications: Mapped[list["KRSNotification"]] = relationship(
+        "KRSNotification",
+        back_populates="krs",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+    )
+
+    def check_transition(self, target_state: KRSStatus, actor: str) -> None:
+        """
+        Memeriksa apakah transisi status dari state saat ini ke `target_state`
+        diizinkan untuk `actor` ('mahasiswa' atau 'dosen_pa').
+        """
+        allowed = KRS_TRANSITION_TABLE.get((self.status, actor), set())
+        if target_state not in allowed:
+            raise TransitionError(
+                f"Transisi tidak diizinkan untuk aktor '{actor}': "
+                f"{self.status.value} ke {target_state.value}"
+            )
+
+    def transition(self, target_state: KRSStatus, actor: str) -> None:
+        """
+        Satu-satunya mekanisme yang diizinkan untuk mengubah `self.status`.
+        """
+        self.check_transition(target_state, actor)
+        self.status = target_state
+        self.updated_at = datetime.now(timezone.utc)
 
 
 class KRSDetail(Base):
@@ -110,6 +169,46 @@ class KRSDetail(Base):
 
     krs: Mapped[KRS] = relationship("KRS", back_populates="details")
     matakuliah: Mapped[Matakuliah] = relationship("Matakuliah", lazy="joined")
+
+
+class KRSAuditLog(Base):
+    __tablename__ = "krs_audit_log"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    krs_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("krs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    actor_role: Mapped[str] = mapped_column(String(30), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(50), nullable=False)
+    from_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    to_status: Mapped[str] = mapped_column(String(20), nullable=False)
+    catatan: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    krs: Mapped[KRS] = relationship("KRS", back_populates="audit_logs")
+
+
+class KRSNotification(Base):
+    __tablename__ = "krs_notification"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    krs_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("krs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    nim: Mapped[str] = mapped_column(String(12), nullable=False, index=True)
+    pesan: Mapped[str] = mapped_column(Text, nullable=False)
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    krs: Mapped[KRS] = relationship("KRS", back_populates="notifications")
 
 
 class SkalaNilai(Base):

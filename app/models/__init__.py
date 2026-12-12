@@ -1,7 +1,10 @@
 from app.models.krs import (
     KRS,
+    KRSAuditLog,
     KRSDetail,
+    KRSNotification,
     KRSStatus,
+    KRS_TRANSITION_TABLE,
     Matakuliah,
     SkalaNilai,
     prerequisite_table,
@@ -23,9 +26,12 @@ __all__ = [
     "JalurMasuk",
     "StatusPendaftaran",
     "KRSStatus",
+    "KRS_TRANSITION_TABLE",
     "Matakuliah",
     "KRS",
     "KRSDetail",
+    "KRSAuditLog",
+    "KRSNotification",
     "SkalaNilai",
     "prerequisite_table",
 ]
