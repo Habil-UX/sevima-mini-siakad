@@ -9,16 +9,18 @@ from app.models.krs import KRS, KRSAuditLog, KRSNotification, KRSStatus
 from app.services.krs_exceptions import TransitionError
 from app.services.krs_manager import KRSManager
 
-# Daftar 4 transisi valid ditulis manual dari spesifikasi (BUKAN diimpor dari kode)
+# Daftar 6 transisi valid ditulis manual dari spesifikasi (Minggu 6 + Minggu 8 actor 'system')
 VALID_TRANSITIONS = {
     (KRSStatus.DRAFT, KRSStatus.SUBMITTED, "mahasiswa"),
     (KRSStatus.SUBMITTED, KRSStatus.APPROVED, "dosen_pa"),
     (KRSStatus.SUBMITTED, KRSStatus.REVISION, "dosen_pa"),
     (KRSStatus.REVISION, KRSStatus.SUBMITTED, "mahasiswa"),
+    (KRSStatus.SUBMITTED, KRSStatus.REVISION, "system"),
+    (KRSStatus.APPROVED, KRSStatus.REVISION, "system"),
 }
 
 ALL_COMBINATIONS = list(
-    itertools.product(list(KRSStatus), list(KRSStatus), ["mahasiswa", "dosen_pa"])
+    itertools.product(list(KRSStatus), list(KRSStatus), ["mahasiswa", "dosen_pa", "system"])
 )
 ILLEGAL_TRANSITIONS = [c for c in ALL_COMBINATIONS if c not in VALID_TRANSITIONS]
 
@@ -42,13 +44,13 @@ def _create_approved_student(client: TestClient, email: str) -> str:
     return app_resp.json()["data"]["nim"]
 
 
-def test_illegal_transitions_count_is_28() -> None:
-    assert len(ALL_COMBINATIONS) == 32
-    assert len(ILLEGAL_TRANSITIONS) == 28
+def test_illegal_transitions_count_is_42() -> None:
+    assert len(ALL_COMBINATIONS) == 48
+    assert len(ILLEGAL_TRANSITIONS) == 42
 
 
 @pytest.mark.parametrize("current_state,target_state,actor", ILLEGAL_TRANSITIONS)
-def test_all_28_illegal_state_transitions_rejected(
+def test_all_42_illegal_state_transitions_rejected(
     current_state: KRSStatus, target_state: KRSStatus, actor: str
 ) -> None:
     krs = KRS(nim="2026001-0001", semester="20252", status=current_state)
