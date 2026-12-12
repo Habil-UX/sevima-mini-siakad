@@ -1,5 +1,6 @@
 import enum
 from datetime import datetime, time, timezone
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
@@ -7,9 +8,9 @@ from sqlalchemy import (
     Column,
     DateTime,
     Enum,
-    Float,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Table,
     Text,
@@ -170,7 +171,9 @@ class KRSDetail(Base):
     kelas_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("kelas.id", ondelete="SET NULL"), nullable=True, index=True
     )
-    nilai: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    nilai: Mapped[str | None] = mapped_column(
+        String(2), ForeignKey("skala_nilai.huruf", name="fk_krs_detail_nilai"), nullable=True
+    )
 
     krs: Mapped[KRS] = relationship("KRS", back_populates="details")
     matakuliah: Mapped[Matakuliah] = relationship("Matakuliah", lazy="joined")
@@ -220,4 +223,5 @@ class SkalaNilai(Base):
     __tablename__ = "skala_nilai"
 
     huruf: Mapped[str] = mapped_column(String(2), primary_key=True)
-    bobot: Mapped[float] = mapped_column(Float, nullable=False)
+    bobot: Mapped[Decimal] = mapped_column(Numeric(3, 2), nullable=False)
+    lulus: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

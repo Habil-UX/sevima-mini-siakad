@@ -1,3 +1,4 @@
+from app.models.grade_history import GradeHistory
 from app.models.jadwal import Dosen, Jadwal, Kelas, Ruangan
 from app.models.outbox import OutboxEvent
 from app.models.krs import (
@@ -41,4 +42,5 @@ __all__ = [
     "Kelas",
     "Jadwal",
     "OutboxEvent",
+    "GradeHistory",
 ]

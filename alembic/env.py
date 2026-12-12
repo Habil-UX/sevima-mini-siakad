@@ -12,6 +12,7 @@ import app.models.pmb  # noqa: E402, F401
 import app.models.krs  # noqa: E402, F401
 import app.models.jadwal  # noqa: E402, F401
 import app.models.outbox  # noqa: E402, F401
+import app.models.grade_history  # noqa: E402, F401
 
 config = context.config
 

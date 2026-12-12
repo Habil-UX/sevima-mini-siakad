@@ -1,4 +1,5 @@
 from datetime import datetime, time, timezone
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -35,15 +36,15 @@ from app.services.krs_validators import (
 EDITABLE_STATUSES = {KRSStatus.DRAFT, KRSStatus.REVISION}
 
 DEFAULT_SKALA_NILAI = [
-    {"huruf": "A", "bobot": 4.0},
-    {"huruf": "A-", "bobot": 3.7},
-    {"huruf": "B+", "bobot": 3.3},
-    {"huruf": "B", "bobot": 3.0},
-    {"huruf": "B-", "bobot": 2.7},
-    {"huruf": "C+", "bobot": 2.3},
-    {"huruf": "C", "bobot": 2.0},
-    {"huruf": "D", "bobot": 1.0},
-    {"huruf": "E", "bobot": 0.0},
+    {"huruf": "A", "bobot": Decimal("4.00"), "lulus": True},
+    {"huruf": "A-", "bobot": Decimal("3.70"), "lulus": True},
+    {"huruf": "B+", "bobot": Decimal("3.30"), "lulus": True},
+    {"huruf": "B", "bobot": Decimal("3.00"), "lulus": True},
+    {"huruf": "B-", "bobot": Decimal("2.70"), "lulus": True},
+    {"huruf": "C+", "bobot": Decimal("2.30"), "lulus": True},
+    {"huruf": "C", "bobot": Decimal("2.00"), "lulus": True},
+    {"huruf": "D", "bobot": Decimal("1.00"), "lulus": False},
+    {"huruf": "E", "bobot": Decimal("0.00"), "lulus": False},
 ]
 
 DEFAULT_MATAKULIAH = [
