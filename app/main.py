@@ -7,9 +7,12 @@ from fastapi.responses import JSONResponse
 from app.database import Base, SessionLocal, engine
 from app.routers.krs import router as krs_router
 from app.routers.pmb import router as pmb_router
+from app.routers.schedules import router as schedules_router
 from app.services.krs_exceptions import KRSError
 from app.services.krs_manager import seed_default_krs_data
 from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
+from app.services.scheduling_exceptions import SchedulingError
+from app.services.scheduling_service import seed_default_jadwal_data
 
 
 @asynccontextmanager
@@ -20,6 +23,7 @@ async def lifespan(_app: FastAPI):
         seed_default_program_studi(db)
         seed_default_jalur_masuk(db)
         seed_default_krs_data(db)
+        seed_default_jadwal_data(db)
     finally:
         db.close()
     yield
@@ -58,8 +62,19 @@ async def krs_exception_handler(_request: Request, exc: KRSError) -> JSONRespons
     )
 
 
+@app.exception_handler(SchedulingError)
+async def scheduling_exception_handler(
+    _request: Request, exc: SchedulingError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=exc.body(),
+    )
+
+
 app.include_router(pmb_router)
 app.include_router(krs_router)
+app.include_router(schedules_router)
 
 
 @app.get("/", tags=["Health"])
