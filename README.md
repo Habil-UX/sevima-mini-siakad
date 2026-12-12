@@ -96,13 +96,17 @@ uvicorn app.main:app --reload
 | `PUT` | `/api/pmb/reject/{id}` | Tolak pendaftar `pending` (terminal state `rejected`) | `200`, `404`, `409` |
 | `GET` | `/api/pmb/stats` | Ringkasan statistik SQL (`GROUP BY` + `OUTER JOIN`) | `200` |
 
-### 5. Daftar Endpoint Modul KRS (`/api/krs` — Minggu 5)
+### 5. Daftar Endpoint Modul KRS (`/api/krs` — Minggu 5 & 6)
 | Method | Endpoint | Deskripsi | Status Code |
 | :---: | :--- | :--- | :--- |
 | `POST` | `/api/krs/courses` | Tambah mata kuliah ke KRS (`DRAFT`/`REVISION`) dengan Chain of Responsibility | `200`, `400`, `404`, `409` |
 | `DELETE` | `/api/krs/courses` | Hapus mata kuliah dari KRS (`DRAFT`/`REVISION`) | `200`, `404`, `409` |
-| `GET` | `/api/krs/{nim}/{semester}` | Lihat detail KRS & total SKS mahasiswa per semester | `200`, `404` |
+| `GET` | `/api/krs/{nim}/{semester}` | Lihat detail KRS, `version`, & total SKS mahasiswa per semester | `200`, `404` |
 | `GET` | `/api/krs/{nim}/{semester}/validate` | Validasi menyeluruh (*collect-all*) seluruh MK dalam KRS | `200`, `404` |
+| `POST` | `/api/krs/{nim}/{semester}/submit` | Submit KRS oleh Mahasiswa (`DRAFT`/`REVISION` → `SUBMITTED`) | `200`, `400`, `404`, `409` |
+| `POST` | `/api/krs/{nim}/{semester}/approve` | Approve KRS oleh Dosen PA (`SUBMITTED` → `APPROVED`, ACID + optimistic lock) | `200`, `403`, `404`, `409` |
+| `POST` | `/api/krs/{nim}/{semester}/revise` | Minta revisi KRS oleh Dosen PA (`SUBMITTED` → `REVISION`, catatan wajib) | `200`, `400`, `403`, `404`, `409` |
+| `POST` | `/api/krs/recommend` | **Bonus (+10%)**: Rekomendasi jadwal KRS optimal berbasis CSP Backtracking | `200`, `404` |
 
 ### 6. Menjalankan Unit Tests & Coverage (Minimum 80%)
 ```bash
