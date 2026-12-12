@@ -21,12 +21,15 @@ Arsitektur **SEVIMA-Mini** dirancang menggunakan pendekatan **OOAD**, prinsip **
 │   ├── sequence-pmb.mmd           # Sequence Diagram PMB (+ alternate flow error handling)
 │   └── sequence-krs.mmd           # Sequence Diagram Validasi KRS (+ Strategy & Dosen PA)
 ├── prompts/
+│   ├── ai-usage-log.md            # AI Usage Log & refleksi OPAR (AI-First Charter)
 │   ├── minggu-1-prompts.md        # Kumpulan prompt engineering Minggu 1
 │   └── minggu-2-prompts.md        # Kumpulan prompt engineering Minggu 2
 ├── docs/
-│   ├── ai-usage-log.md            # Log penggunaan AI (7 prompt terbaik, perbandingan & alasan)
-│   ├── ADR-architecture-decisions.md # Architecture Decision Record (format padat 1 halaman)
-│   └── Final-UML-diagram.md       # Laporan Final UML lengkap (siap ekspor PDF)
+│   ├── ai-usage-log.md            # Perbandingan detail hasil AI vs revisi manual
+│   ├── ADR-architecture-decisions.md  # Source Markdown ADR
+│   ├── ADR-architecture-decisions.pdf # Architecture Decision Record (1 halaman PDF)
+│   ├── Final-UML-diagram.md       # Source Markdown Laporan Final UML
+│   └── Final-UML-diagram.pdf      # Laporan Final UML Diagram (PDF)
 └── README.md                      # Ringkasan arsitektur, analisis domain & indeks artefak
 ```
 

@@ -30,6 +30,7 @@ Sistem informasi akademik (**SEVIMA-Mini**) menangani alur bisnis kritis mulai d
 | :--- | :--- | :--- | :--- |
 | **Strategy Pattern** | `KRSManager`, `KRSValidator`, `ValidationRule` + 4 rule konkret (`MaxSKS`, `Prerequisite`, `DuplicateEnrollment`, `ScheduleConflict`) | Memisahkan aturan validasi KRS (maks 24 SKS, prasyarat, double enrollment, jadwal bentrok via `cekJadwalBentrok()`) dari entitas domain. | **SRP**, **OCP**, **DIP** |
 | **Factory Pattern** | `UserFactory` (`createUser`, `konversiKeMahasiswa`) | Memusatkan instansiasi user & konversi `CalonMahasiswa` → `Mahasiswa` agar `SistemPMB` & `Admin` tidak terikat konstruktor konkret. | **SRP**, **DIP** |
+| **Observer Pattern & DIP** | `KRSManager`, `KRSObserver`, `NotificationService`, `NotificationChannel`, `EmailChannel` | Memisahkan pengiriman notifikasi perubahan status KRS/PMB secara *loosely coupled* & asinkron melalui abstraksi kanal notifikasi. | **OCP**, **DIP** |
 | **Facade / Controller** | `KRSController`, `SistemPMB` | Menjadi orkestrator titik masuk skenario bisnis, *eager loading* konteks data, dan penanganan *alternate flow* (`Draft` / pembatalan). | **SRP**, **ISP** |
 
 ---
