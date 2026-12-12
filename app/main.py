@@ -6,12 +6,16 @@ from fastapi.responses import JSONResponse
 
 from app.database import Base, SessionLocal, engine
 from app.observers.schedule_observer import create_default_schedule_subject
+from app.routers.attendance import router as attendance_router
+from app.routers.finance import router as finance_router
 from app.routers.grades import dosen_form_router as grades_form_router
 from app.routers.grades import router as grades_router
 from app.routers.krs import router as krs_router
 from app.routers.pmb import router as pmb_router
 from app.routers.schedules import dashboard_router as schedules_dashboard_router
 from app.routers.schedules import router as schedules_router
+from app.services.attendance_service import AttendanceError
+from app.services.finance_service import FinanceError, seed_default_payment_methods
 from app.services.grade_exceptions import GradeError
 from app.services.krs_exceptions import KRSError
 from app.services.krs_manager import seed_default_krs_data
@@ -30,6 +34,7 @@ async def lifespan(fastapi_app: FastAPI):
         seed_default_jalur_masuk(db)
         seed_default_krs_data(db)
         seed_default_jadwal_data(db)
+        seed_default_payment_methods(db)
     finally:
         db.close()
 
@@ -92,12 +97,32 @@ async def grade_exception_handler(_request: Request, exc: GradeError) -> JSONRes
     )
 
 
+@app.exception_handler(FinanceError)
+async def finance_exception_handler(_request: Request, exc: FinanceError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message},
+    )
+
+
+@app.exception_handler(AttendanceError)
+async def attendance_exception_handler(
+    _request: Request, exc: AttendanceError
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message},
+    )
+
+
 app.include_router(pmb_router)
 app.include_router(krs_router)
 app.include_router(schedules_router)
 app.include_router(schedules_dashboard_router)
 app.include_router(grades_router)
 app.include_router(grades_form_router)
+app.include_router(finance_router)
+app.include_router(attendance_router)
 
 
 @app.get("/", tags=["Health"])

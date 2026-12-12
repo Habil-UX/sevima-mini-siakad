@@ -8,6 +8,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
+from app.services.attendance_service import DEFAULT_RATE_LIMITER
+from app.services.finance_service import seed_default_payment_methods
 from app.services.krs_manager import seed_default_krs_data
 from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
 from app.services.scheduling_service import seed_default_jadwal_data
@@ -38,6 +40,8 @@ def db_session() -> Generator[Session, None, None]:
     seed_default_jalur_masuk(db)
     seed_default_krs_data(db)
     seed_default_jadwal_data(db, include_intentional_conflicts=True)
+    seed_default_payment_methods(db)
+    DEFAULT_RATE_LIMITER.reset()
     try:
         yield db
     finally:

@@ -1,3 +1,5 @@
+from app.models.attendance import AttendanceRecord, AttendanceSession, AttendanceStatus
+from app.models.finance import Billing, BillingStatus, Payment, PaymentMethod
 from app.models.grade_history import GradeHistory
 from app.models.jadwal import Dosen, Jadwal, Kelas, Ruangan
 from app.models.outbox import OutboxEvent
@@ -43,4 +45,11 @@ __all__ = [
     "Jadwal",
     "OutboxEvent",
     "GradeHistory",
+    "BillingStatus",
+    "PaymentMethod",
+    "Billing",
+    "Payment",
+    "AttendanceStatus",
+    "AttendanceSession",
+    "AttendanceRecord",
 ]
