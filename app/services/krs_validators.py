@@ -168,15 +168,36 @@ class ConflictValidator(Validator):
         return ValidationResult(ok=True)
 
 
+class ArrearsValidator(Validator):
+    """Memblokir pengisian KRS jika mahasiswa memiliki tunggakan SPP berstatus overdue."""
+
+    def check(self, context: KRSContext) -> ValidationResult:
+        if context.session is None:
+            return ValidationResult(ok=True)
+        from app.services.finance_service import FinanceService
+
+        if FinanceService(context.session).has_unpaid_arrears(context.nim):
+            return ValidationResult(
+                ok=False,
+                message=(
+                    f"KRS diblokir: mahasiswa {context.nim} masih memiliki "
+                    "tunggakan SPP berstatus overdue. Harap lunasi terlebih dahulu."
+                ),
+            )
+        return ValidationResult(ok=True)
+
+
 def create_default_validators() -> list[Validator]:
     """
-    Urutan default validator (didokumentasikan di ADR-003):
-    1. DuplicateValidator (termurah, tanpa query tambahan)
-    2. SKSValidator (kalkulasi memori O(n))
-    3. PrerequisiteValidator (query SQL NOT EXISTS)
-    4. ConflictValidator (cek interval jadwal)
+    Urutan default validator (didokumentasikan di ADR-003 & ADR-008):
+    1. ArrearsValidator (blokir KRS bila ada tunggakan SPP overdue)
+    2. DuplicateValidator (termurah, tanpa query tambahan)
+    3. SKSValidator (kalkulasi memori O(n))
+    4. PrerequisiteValidator (query SQL NOT EXISTS)
+    5. ConflictValidator (cek interval jadwal)
     """
     return [
+        ArrearsValidator(),
         DuplicateValidator(),
         SKSValidator(max_sks=MAX_SKS),
         PrerequisiteValidator(),
