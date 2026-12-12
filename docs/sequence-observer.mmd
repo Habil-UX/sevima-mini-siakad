@@ -1,0 +1,54 @@
+sequenceDiagram
+    %% =========================================================
+    %% SEVIMA-Mini - Sequence Diagram: Observer Pattern & Outbox
+    %% Mencerminkan alur kode aktual: commit() SEBELUM notify()
+    %% =========================================================
+
+    autonumber
+    actor AdminAkademik as Admin Akademik
+    participant FastAPI as FastAPI Router (/api/schedules)
+    participant Service as SchedulingService
+    participant DB as Database (SQLAlchemy)
+    participant Dispatcher as OutboxDispatcher
+    participant Subject as ScheduleSubject
+    participant Observer as Observers (Student/Lecturer/Admin)
+    participant Channel as LogChannel (EMAIL/SMS/PUSH)
+
+    AdminAkademik->>FastAPI: PUT /api/schedules/{id} (atau POST /conflicts/{id}/apply)
+    FastAPI->>Service: update_jadwal(jadwal_id, payload)
+    activate Service
+
+    Note over Service,DB: Satu Transaksi Database Atomik (ACID)
+    Service->>DB: Lock Ruangan -> Lock Dosen (with_for_update)
+    Service->>DB: Cek bentrok SQL & kapasitas ruangan
+    Service->>DB: UPDATE jadwal (jam/ruangan/dosen, sequence += 1)
+    Service->>DB: invalidate_affected_krs() -> KRS SUBMITTED/APPROVED ke REVISION (actor="system")
+    Service->>DB: INSERT outbox (event_id, SCHEDULE_CHANGED, status="pending")
+    Service->>DB: COMMIT transaksi tunggal
+    DB-->>Service: Committed OK
+
+    Note over Service,Channel: Dispatch Outbox HANYA SETELAH COMMIT BERHASIL
+    Service->>Dispatcher: run(db, schedule_subject)
+    activate Dispatcher
+    Dispatcher->>DB: SELECT outbox WHERE status='pending' (FOR UPDATE SKIP LOCKED)
+    DB-->>Dispatcher: pending_rows
+
+    Dispatcher->>Subject: notify(ScheduleEvent)
+    activate Subject
+    loop Untuk setiap Observer dalam salinan list (try/except terisolasi)
+        Subject->>Observer: update(event)
+        activate Observer
+        Observer->>Channel: send(recipient, subject, body, key=idempotency_key)
+        Channel->>Channel: Cek key deduplikasi & tulis structured log (EMAIL/SMS/PUSH)
+        Channel-->>Observer: sent / deduplicated
+        deactivate Observer
+    end
+    Subject-->>Dispatcher: failed_observers ([])
+    deactivate Subject
+
+    Dispatcher->>DB: UPDATE outbox SET status='sent', attempts+=1 & COMMIT
+    deactivate Dispatcher
+
+    Service-->>FastAPI: JadwalResponse (sequence terbaru)
+    deactivate Service
+    FastAPI-->>AdminAkademik: HTTP 200 OK
