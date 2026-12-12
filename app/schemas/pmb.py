@@ -92,6 +92,12 @@ class ApprovalResponse(BaseModel):
     data: CalonMahasiswaResponse
 
 
+class RejectResponse(BaseModel):
+    message: str
+    idempotent: bool = False
+    data: CalonMahasiswaResponse
+
+
 class PMBStatsResponse(BaseModel):
     total_pendaftar: int
     by_status: dict[str, int]

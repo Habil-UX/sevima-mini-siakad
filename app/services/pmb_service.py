@@ -122,18 +122,41 @@ class PMBService:
             )
         return calon
 
+    def _get_for_update(self, pendaftar_id: int) -> CalonMahasiswa:
+        dialect_name = self.db.bind.dialect.name if self.db.bind is not None else "sqlite"
+        stmt = (
+            select(CalonMahasiswa)
+            .options(
+                joinedload(CalonMahasiswa.program_studi),
+                joinedload(CalonMahasiswa.jalur_masuk),
+            )
+            .where(CalonMahasiswa.id == pendaftar_id)
+        )
+        if dialect_name != "sqlite":
+            stmt = stmt.with_for_update()
+
+        calon = self.db.execute(stmt).scalar_one_or_none()
+        if calon is None:
+            raise PendaftarNotFoundError(
+                f"Calon mahasiswa dengan id {pendaftar_id} tidak ditemukan"
+            )
+        return calon
+
     def approve(
         self, pendaftar_id: int, tahun: int | None = None
     ) -> tuple[CalonMahasiswa, bool]:
-        calon = self.get_status(pendaftar_id)
-
-        if calon.status == StatusPendaftaran.rejected:
-            raise InvalidStatusTransitionError(
-                "Calon mahasiswa berstatus 'rejected' tidak dapat disetujui"
-            )
+        calon = self._get_for_update(pendaftar_id)
 
         if calon.status == StatusPendaftaran.approved and calon.nim:
             return calon, True
+
+        if calon.status != StatusPendaftaran.pending:
+            raise InvalidStatusTransitionError(
+                f"Calon mahasiswa berstatus '{calon.status.value}' tidak dapat disetujui"
+            )
+
+        if calon.program_studi is None or len(calon.program_studi.kode) != 3:
+            raise ValueError("Data program studi tidak valid untuk generate NIM")
 
         target_year = tahun if tahun is not None else datetime.now(timezone.utc).year
         assign_nim_with_retry(
@@ -142,6 +165,22 @@ class PMBService:
             kode_prodi=calon.program_studi.kode,
             db=self.db,
         )
+        return self.get_status(calon.id), False
+
+    def reject(self, pendaftar_id: int) -> tuple[CalonMahasiswa, bool]:
+        calon = self._get_for_update(pendaftar_id)
+
+        if calon.status == StatusPendaftaran.rejected:
+            return calon, True
+
+        if calon.status != StatusPendaftaran.pending:
+            raise InvalidStatusTransitionError(
+                f"Calon mahasiswa berstatus '{calon.status.value}' tidak dapat ditolak"
+            )
+
+        calon.status = StatusPendaftaran.rejected
+        self.db.commit()
+        self.db.refresh(calon)
         return self.get_status(calon.id), False
 
     def get_stats(self) -> PMBStatsResponse:
