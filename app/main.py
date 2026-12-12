@@ -5,8 +5,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.database import Base, SessionLocal, engine
+from app.observers.schedule_observer import create_default_schedule_subject
 from app.routers.krs import router as krs_router
 from app.routers.pmb import router as pmb_router
+from app.routers.schedules import dashboard_router as schedules_dashboard_router
 from app.routers.schedules import router as schedules_router
 from app.services.krs_exceptions import KRSError
 from app.services.krs_manager import seed_default_krs_data
@@ -16,7 +18,7 @@ from app.services.scheduling_service import seed_default_jadwal_data
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI):
+async def lifespan(fastapi_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
@@ -26,6 +28,11 @@ async def lifespan(_app: FastAPI):
         seed_default_jadwal_data(db)
     finally:
         db.close()
+
+    # Wire Observer Pattern SEKALI saat startup aplikasi (bukan di request handler)
+    subject, channels = create_default_schedule_subject(SessionLocal)
+    fastapi_app.state.schedule_subject = subject
+    fastapi_app.state.notification_channels = channels
     yield
 
 
@@ -75,6 +82,7 @@ async def scheduling_exception_handler(
 app.include_router(pmb_router)
 app.include_router(krs_router)
 app.include_router(schedules_router)
+app.include_router(schedules_dashboard_router)
 
 
 @app.get("/", tags=["Health"])

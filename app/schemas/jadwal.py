@@ -29,6 +29,7 @@ class JadwalResponse(BaseModel):
     hari: int
     jam_mulai: time
     jam_selesai: time
+    sequence: int = 0
 
 
 class ConflictItemResponse(BaseModel):

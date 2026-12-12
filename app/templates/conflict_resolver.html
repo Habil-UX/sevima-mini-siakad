@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>SEVIMA-Mini — Admin Conflict Resolver Dashboard</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; margin: 24px; background: #f8fafc; color: #1e293b; }
+    h1 { color: #0f4c81; margin-bottom: 4px; }
+    .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-top: 16px; }
+    button { background: #0f4c81; color: #fff; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #0c3b64; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+    .room { background: #fee2e2; color: #991b1b; }
+    .lecturer { background: #fef3c7; color: #92400e; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <h1>Admin Conflict Resolver Dashboard</h1>
+  <p>Deteksi bentrok 3D &amp; rekomendasi penjadwalan ulang tervalidasi AI (Prinsip <em>Satu Pintu</em>).</p>
+  <div>
+    <button onclick="loadConflicts()">Muat Ulang Konflik</button>
+    <a href="/api/schedules/export.ics" style="margin-left:12px;">Download Kalender (.ics)</a>
+  </div>
+  <div id="conflicts" class="card">Memuat daftar konflik...</div>
+  <div id="suggestions" class="card" style="display:none;"></div>
+
+  <script>
+    const ADMIN_HEADERS = { "X-Role": "admin_akademik", "Content-Type": "application/json" };
+
+    async function loadConflicts() {
+      const res = await fetch("/api/schedules/conflicts");
+      const data = await res.json();
+      const box = document.getElementById("conflicts");
+      if (!data.conflicts.length) {
+        box.innerHTML = "<strong>Tidak ada bentrok jadwal aktif.</strong>";
+        return;
+      }
+      box.innerHTML = "<h3>Konflik Terdeteksi (" + data.total_conflicts + ")</h3>" +
+        data.conflicts.map(c => `
+          <div class="item">
+            <div>
+              <span class="badge ${c.type === 'room_conflict' ? 'room' : 'lecturer'}">${c.type}</span>
+              &nbsp;Jadwal terdampak: <strong>#${c.affected[0]}</strong> &amp; <strong>#${c.affected[1]}</strong>
+            </div>
+            <button onclick="loadSuggestions(${c.affected[1]})">Cari Saran AI untuk #${c.affected[1]}</button>
+          </div>
+        `).join("");
+    }
+
+    async function loadSuggestions(jadwalId) {
+      const res = await fetch(`/api/schedules/conflicts/${jadwalId}/suggestions`, { headers: ADMIN_HEADERS });
+      const list = await res.json();
+      const box = document.getElementById("suggestions");
+      box.style.display = "block";
+      box.innerHTML = `<h3>Alternatif Tervalidasi untuk Jadwal #${jadwalId}</h3>` +
+        list.map((s, i) => `
+          <div class="item">
+            <div>Hari ${s.hari} | ${s.jam_mulai} - ${s.jam_selesai} | Ruang <strong>${s.ruangan}</strong><br/><small>${s.reason}</small></div>
+            <button onclick='applySuggestion(${jadwalId}, ${JSON.stringify(s)})'>Terapkan</button>
+          </div>
+        `).join("");
+    }
+
+    async function applySuggestion(jadwalId, suggestion) {
+      const res = await fetch(`/api/schedules/conflicts/${jadwalId}/apply`, {
+        method: "POST",
+        headers: ADMIN_HEADERS,
+        body: JSON.stringify(suggestion)
+      });
+      const data = await res.json();
+      alert(res.ok ? `Berhasil diterapkan! Sequence=${data.sequence}` : `Gagal (${res.status}): ${data.detail}`);
+      loadConflicts();
+    }
+
+    loadConflicts();
+  </script>
+</body>
+</html>
