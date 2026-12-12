@@ -1,372 +1,224 @@
 classDiagram
-    direction TB
+    %% =========================================================
+    %% SEVIMA-Mini Academic System - Class Diagram Final (v2)
+    %% Refactored with SOLID Principles, Strategy & Factory Pattern
+    %% =========================================================
 
-    %% ==========================================================
-    %% 1. HIERARKI USER (INHERITANCE)
-    %% ==========================================================
+    %% --- 1. User & Role Hierarchy (LSP-Compliant) ---
     class User {
         <<abstract>>
-        #int id
-        #String username
-        #String password_hash
-        #String role
-        #bool is_active
-        #DateTime created_at
-        +login(username: String, password: String) String
-        +verifyToken(token: String) Dict
-        +hasRole(requiredRole: String) bool
+        #String idUser
+        #String nama
+        #String email
+        #String passwordHash
+        +login(email: String, password: String) Boolean
+        +logout() void
+        +updateProfile(nama: String, email: String) void
     }
 
-    class CalonMahasiswa {
-        +int id
-        +String nama_lengkap
-        +String email
-        +String phone
-        +Date tanggal_lahir
-        +String alamat
-        +int program_studi_id
-        +int jalur_masuk_id
-        +StatusPendaftaran status
-        +register() CalonMahasiswa
-        +validatePhoneFormat() bool
+    class AcademicUser {
+        <<abstract>>
+        #String fakultas
+        #String programStudi
+        +aksesPortalAkademik() void
+        +getProgramStudi() String
     }
 
     class Mahasiswa {
-        +String nim
-        +int dosen_pa_id
-        +DateTime approved_at
-        +isiKRS(semester: int, kode_mk: String) KRS
-        +submitKRS(semester: int) KRS
-        +lihatTranskrip() Dict
-        +unduhTranskripPDF() Bytes
-        +scanPresensiQR(token: String) AttendanceRecord
-        +bayarSPP(billing_id: int, amount: Decimal) Payment
+        -String nim
+        -int angkatan
+        -int semesterAktif
+        -double ipk
+        -String statusAktif
+        +lihatJadwal() List~Schedule~
+        +lihatTranskrip() List~Grade~
+        +getIPK() double
+        +isAktif() Boolean
     }
 
     class Dosen {
-        +int id
-        +String nidn
-        +String nama
-        +approveKRS(nim: String, dosen_pa_id: int) KRS
-        +reviseKRS(nim: String, notes: String) KRS
-        +inputNilai(nim: String, mk_id: int, huruf: String, presensi: float) Grade
-        +updateNilai(grade_id: int, huruf_baru: String, reason: String) Grade
-        +generateAttendanceQR(schedule_id: int, valid_minutes: int) AttendanceQRToken
+        -String nidn
+        -String jabatanFungsional
+        +inputNilai(enrollment: Enrollment, nilaiAngka: double) Grade
+        +lihatJadwalMengajar() List~Schedule~
+        +getDaftarBimbingan() List~Mahasiswa~
     }
 
     class Admin {
-        +String admin_level
-        +approvePMB(calon_id: int, dosen_pa_id: int) Mahasiswa
-        +rejectPMB(calon_id: int) CalonMahasiswa
-        +kelolaJadwal(data: Dict) Schedule
-        +generateSemesterBilling(semester: int, tahun: String) List~Billing~
+        -String idAdmin
+        -String unitKerja
+        +kelolaCourse(course: Course) void
+        +kelolaJadwal(schedule: Schedule) void
+        +verifikasiPMB(calon: CalonMahasiswa) Boolean
+        +verifikasiPembayaran(payment: Payment) Boolean
     }
 
-    User <|-- CalonMahasiswa : inherits
-    CalonMahasiswa <|-- Mahasiswa : promoted on approval
-    User <|-- Dosen : inherits
-    User <|-- Admin : inherits
-
-    %% ==========================================================
-    %% 2. ENTITAS MASTER & PMB (AGGREGATION & COMPOSITION)
-    %% ==========================================================
-    class ProgramStudi {
-        +int id
-        +String kode
-        +String nama
-        +String fakultas
-        +Decimal tarif_spp
-        +getTarifSPP() Decimal
+    class CalonMahasiswa {
+        -String noPendaftaran
+        -String asalSekolah
+        -String jalurMasuk
+        -String statusSeleksi
+        -String programStudiPilihan
+        +daftarPMB() void
+        +uploadBerkas(dokumen: String) Boolean
+        +lihatStatusSeleksi() String
     }
 
-    class JalurMasuk {
-        +int id
-        +String kode
-        +String nama
+    class UserFactory {
+        <<factory>>
+        +createUser(role: String, data: Map) User
+        +convertToMahasiswa(calon: CalonMahasiswa, nim: String) Mahasiswa
     }
 
-    class NimSequence {
-        +int id
-        +int tahun
-        +int program_studi_id
-        +int last_sequence
-        +nextSequence() int
-    }
-
-    class PMBService {
-        -Session db
-        +registerCalonMahasiswa(payload: CalonMahasiswaCreate) CalonMahasiswa
-        +approveCalonMahasiswa(calon_id: int, dosen_pa_id: int) CalonMahasiswa
-        +rejectCalonMahasiswa(calon_id: int) CalonMahasiswa
-        +generateNim(tahun: int, kode_prodi: String) String
-        +getStatsGroupBy() Dict
-    }
-
-    ProgramStudi "1" o-- "0..*" CalonMahasiswa : aggregation
-    JalurMasuk "1" o-- "0..*" CalonMahasiswa : aggregation
-    ProgramStudi "1" *-- "0..*" NimSequence : composition
-    Dosen "1" o-- "0..*" Mahasiswa : membimbing (Dosen PA)
-    PMBService ..> CalonMahasiswa : manages
-    PMBService ..> NimSequence : locks & increments
-
-    %% ==========================================================
-    %% 3. CLASS INTI: COURSE, ENROLLMENT (KRS), & VALIDATOR CHAIN
-    %% ==========================================================
+    %% --- 2. Core Academic Domain Entities ---
     class Course {
-        +int id
-        +String kode_mk
-        +String nama_mk
-        +int sks
-        +int semester
-        +String jenis_mk
-        +String hari
-        +Time jam_mulai
-        +Time jam_selesai
-        +validateSksPositive() bool
+        -String kode
+        -String nama
+        -int sks
+        -int kuota
+        +getSKS() int
+        +cekKuotaTersedia(jumlahTerdaftar: int) Boolean
+        +getInfoCourse() String
     }
 
     class CoursePrerequisite {
-        +int id
-        +int matakuliah_id
-        +int prerequisite_id
-    }
-
-    class Enrollment {
-        +int id
-        +String nim
-        +int semester_akademik
-        +String tahun_akademik
-        +int total_sks
-        +KRSStatus status
-        +bool needs_review
-        +int version
-        +transitionTo(target: KRSStatus) void
-    }
-
-    class EnrollmentItem {
-        +int id
-        +int krs_id
-        +int matakuliah_id
-        +DateTime created_at
-    }
-
-    class KrsTransition {
-        +int id
-        +int krs_id
-        +String from_status
-        +String to_status
-        +String changed_by
-        +DateTime created_at
-    }
-
-    class Validator {
-        <<abstract>>
-        #Validator next_validator
-        #bool stop_on_first_error
-        +setNext(validator: Validator) Validator
-        +validate(context: Dict) ValidationResult
-        #check(context: Dict)* ValidationResult
-    }
-
-    class SKSValidator {
-        +int MAX_SKS = 24
-        #check(context: Dict) ValidationResult
-    }
-
-    class PrerequisiteValidator {
-        +float MIN_PREREQ_BOBOT = 2.0
-        #check(context: Dict) ValidationResult
-        +explainPrerequisiteQuery(nim: String, mk_id: int) List
-    }
-
-    class ConflictValidator {
-        #check(context: Dict) ValidationResult
-        -_getCourseSchedules(db: Session, mk: Course) List
-    }
-
-    class DuplicateValidator {
-        #check(context: Dict) ValidationResult
-    }
-
-    class KRSManager {
-        -Session db
-        -Validator validator_chain
-        +addCourse(nim: String, kode_mk: String) Enrollment
-        +removeCourse(nim: String, kode_mk: String) Enrollment
-        +validateKrs(nim: String) ValidationResult
-        +submitKrs(nim: String) Enrollment
-        +approveKrs(nim: String, dosen_pa_id: int) Enrollment
-        +reviseKrs(nim: String, dosen_pa_id: int, notes: String) Enrollment
-        -_checkPaymentArrears(nim: String) void
-    }
-
-    Course "1" *-- "0..*" CoursePrerequisite : composition
-    Mahasiswa "1" --> "0..*" Enrollment : owns
-    Enrollment "1" *-- "1..*" EnrollmentItem : composition
-    Enrollment "1" *-- "0..*" KrsTransition : composition
-    Course "1" o-- "0..*" EnrollmentItem : referenced in
-    Validator <|-- SKSValidator : inherits
-    Validator <|-- PrerequisiteValidator : inherits
-    Validator <|-- ConflictValidator : inherits
-    Validator <|-- DuplicateValidator : inherits
-    KRSManager *-- Validator : delegates validation
-
-    %% ==========================================================
-    %% 4. CLASS INTI: SCHEDULE, ROOM & OBSERVER PATTERN
-    %% ==========================================================
-    class Ruangan {
-        +int id
-        +String kode_ruangan
-        +String nama_ruangan
-        +int kapasitas
-        +bool is_active
+        -String idPrerequisite
+        -String minNilaiHuruf
+        -Boolean isWajib
+        +isFulfilledBy(riwayatNilai: List~Grade~) Boolean
     }
 
     class Schedule {
-        +int id
-        +int matakuliah_id
-        +int dosen_id
-        +int ruangan_id
-        +String hari
-        +Time jam_mulai
-        +Time jam_selesai
-        +String tahun_akademik
-        +int semester_akademik
-        +String status
+        -String idSchedule
+        -String hari
+        -String jamMulai
+        -String jamSelesai
+        -String ruangan
+        +isBentrokDengan(other: Schedule) Boolean
+        +updateRuangan(ruanganBaru: String) void
     }
 
-    class ScheduleSubject {
-        -List~ScheduleObserver~ observers
-        +attach(observer: ScheduleObserver) void
-        +detach(observer: ScheduleObserver) void
-        +notify(db: Session, event_type: String, data: Dict) void
-    }
-
-    class ScheduleObserver {
-        <<interface>>
-        +update(db: Session, event_type: String, data: Dict)* void
-    }
-
-    class StudentObserver {
-        +update(db: Session, event_type: String, data: Dict) void
-    }
-
-    class LecturerObserver {
-        +update(db: Session, event_type: String, data: Dict) void
-    }
-
-    class AdminObserver {
-        +update(db: Session, event_type: String, data: Dict) void
-    }
-
-    Course "1" o-- "0..*" Schedule : scheduled in
-    Dosen "1" o-- "0..*" Schedule : teaches
-    Ruangan "1" o-- "0..*" Schedule : hosts
-    ScheduleSubject o-- ScheduleObserver : notifies
-    ScheduleObserver <|.. StudentObserver : implements
-    ScheduleObserver <|.. LecturerObserver : implements
-    ScheduleObserver <|.. AdminObserver : implements
-
-    %% ==========================================================
-    %% 5. CLASS INTI: GRADE, TRANSCRIPT & AUDIT TRAIL
-    %% ==========================================================
-    class SkalaNilai {
-        +int id
-        +String nilai_huruf
-        +float bobot
+    class Enrollment {
+        -String idEnrollment
+        -String semester
+        -String statusKRS
+        -Date tanggalDaftar
+        +ubahStatus(statusBaru: String) void
+        +getStatusKRS() String
+        +isApproved() Boolean
     }
 
     class Grade {
-        +int id
-        +String nim
-        +int matakuliah_id
-        +int skala_nilai_id
-        +int semester
-        +float presensi_persen
-        +String created_by
-        +int version
-    }
-
-    class GradeHistory {
-        +int id
-        +int riwayat_nilai_id
-        +String old_value
-        +String new_value
-        +String changed_by
-        +DateTime changed_at
-        +String reason
-    }
-
-    class GPACalculator {
-        -Session db
-        +float MINIMUM_LULUS = 1.0
-        +calculateIps(nim: String, semester: int) float
-        +calculateIpk(nim: String) Dict
-        +getTranscript(nim: String) Dict
-    }
-
-    Mahasiswa "1" --> "0..*" Grade : earns
-    Course "1" o-- "0..*" Grade : evaluated in
-    SkalaNilai "1" o-- "0..*" Grade : defines weight
-    Grade "1" *-- "0..*" GradeHistory : audit trail composition
-    GPACalculator ..> Grade : computes IPS & IPK
-
-    %% ==========================================================
-    %% 6. CLASS INTI: BILLING, PAYMENT & ATTENDANCE QR (MINGGU 11-12)
-    %% ==========================================================
-    class Billing {
-        +int id
-        +String nim
-        +int semester
-        +String tahun_ajaran
-        +Decimal total_amount
-        +Decimal paid_amount
-        +Date due_date
-        +String status
-        +int late_fee
+        -String idGrade
+        -double nilaiAngka
+        -String nilaiHuruf
+        -double bobot
+        -Date tanggalInput
+        +konversiNilaiHuruf() String
+        +hitungBobot() double
+        +isLulus() Boolean
     }
 
     class Payment {
-        +int id
-        +int billing_id
-        +int payment_method_id
-        +Decimal amount
-        +String status
-        +String reference_number
-        +DateTime paid_at
+        -String idTagihan
+        -double jumlah
+        -String statusPembayaran
+        -Date tanggalBayar
+        -String jenisTagihan
+        +prosesPembayaran(metode: String) Boolean
+        +isLunas() Boolean
+        +cetakBuktiBayar() String
     }
 
-    class AttendanceSession {
-        +int id
-        +int schedule_id
-        +Date session_date
-        +String session_status
-        +DateTime created_at
+    %% --- 3. KRS Service & Strategy Pattern (SRP, OCP, DIP) ---
+    class KRSManager {
+        -KRSValidator validator
+        +ajukanKRS(mahasiswa: Mahasiswa, course: Course, semester: String) Enrollment
+        +batalkanKRS(enrollment: Enrollment) void
+        +approveKRS(dosen: Dosen, enrollment: Enrollment) Boolean
+        +tolakKRS(dosen: Dosen, enrollment: Enrollment, alasan: String) void
     }
 
-    class AttendanceQRToken {
-        +int id
-        +int session_id
-        +String jti
-        +String phase
-        +DateTime generated_at
-        +DateTime expires_at
-        +DateTime revoked_at
+    class KRSValidator {
+        -List~ValidationRule~ rules
+        +addRule(rule: ValidationRule) void
+        +removeRule(rule: ValidationRule) void
+        +validateAll(mahasiswa: Mahasiswa, course: Course, existing: List~Enrollment~) ValidationResult
     }
 
-    class AttendanceRecord {
-        +int id
-        +int session_id
-        +int student_id
-        +String nim
-        +DateTime scanned_at
-        +String attendance_status
-        +int qr_token_id
+    class ValidationRule {
+        <<interface>>
+        +validate(mahasiswa: Mahasiswa, course: Course, existing: List~Enrollment~) ValidationResult
     }
 
-    Mahasiswa "1" *-- "0..*" Billing : billed for
-    Billing "1" *-- "0..*" Payment : paid via
-    Schedule "1" *-- "0..*" AttendanceSession : opens
-    AttendanceSession "1" *-- "1..*" AttendanceQRToken : issues
-    AttendanceSession "1" *-- "0..*" AttendanceRecord : records
-    Mahasiswa "1" --> "0..*" AttendanceRecord : attends
+    class ValidationResult {
+        -Boolean valid
+        -String errorCode
+        -String message
+        +isValid() Boolean
+        +getMessage() String
+    }
+
+    class MaxSKSValidationRule {
+        -int maxSKS
+        +validate(mahasiswa: Mahasiswa, course: Course, existing: List~Enrollment~) ValidationResult
+    }
+
+    class PrerequisiteValidationRule {
+        +validate(mahasiswa: Mahasiswa, course: Course, existing: List~Enrollment~) ValidationResult
+    }
+
+    class DuplicateEnrollmentRule {
+        +validate(mahasiswa: Mahasiswa, course: Course, existing: List~Enrollment~) ValidationResult
+    }
+
+    class ScheduleConflictRule {
+        +validate(mahasiswa: Mahasiswa, course: Course, existing: List~Enrollment~) ValidationResult
+    }
+
+    %% =========================================================
+    %% Relationships
+    %% =========================================================
+
+    %% Inheritance
+    User <|-- AcademicUser
+    User <|-- Admin
+    User <|-- CalonMahasiswa
+    AcademicUser <|-- Mahasiswa
+    AcademicUser <|-- Dosen
+
+    %% Interface Realization (Strategy Pattern)
+    ValidationRule <|.. MaxSKSValidationRule
+    ValidationRule <|.. PrerequisiteValidationRule
+    ValidationRule <|.. DuplicateEnrollmentRule
+    ValidationRule <|.. ScheduleConflictRule
+
+    %% Composition (Strong Lifecycle Ownership)
+    Course "1" *-- "1..*" Schedule : memiliki jadwal
+    Course "1" *-- "0..*" CoursePrerequisite : memiliki prasyarat
+    Enrollment "1" *-- "0..1" Grade : menghasilkan nilai
+
+    %% Aggregation (Weak / Shared Ownership)
+    Dosen "1" o-- "0..*" Schedule : mengampu
+    Dosen "1" o-- "0..*" Mahasiswa : membimbing (PA)
+    KRSValidator "1" o-- "1..*" ValidationRule : menjalankan aturan
+
+    %% Clean Acyclic Associations
+    Mahasiswa "1" -- "0..*" Enrollment : mengajukan
+    Course "1" -- "0..*" Enrollment : diambil pada
+    CoursePrerequisite "0..*" --> "1" Course : mensyaratkan
+    User "1" -- "0..*" Payment : memiliki tagihan
+    Admin "1" --> "0..*" Payment : memverifikasi
+    Admin "1" --> "0..*" CalonMahasiswa : memverifikasi PMB
+
+    %% Service & Pattern Dependencies
+    KRSManager "1" --> "1" KRSValidator : mendelegasikan validasi
+    KRSManager ..> Enrollment : mengelola
+    KRSManager ..> Payment : mengecek status lunas
+    KRSValidator ..> ValidationResult : mengembalikan
+    ValidationRule ..> ValidationResult : menghasilkan
+    PrerequisiteValidationRule ..> CoursePrerequisite : mengecek
+    ScheduleConflictRule ..> Schedule : memeriksa bentrok
+    UserFactory ..> User : membuat instance
+    UserFactory ..> CalonMahasiswa : mengonversi
+    Admin ..> UserFactory : menggunakan
