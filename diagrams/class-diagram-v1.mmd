@@ -1,0 +1,146 @@
+classDiagram
+    %% =========================================================
+    %% SEVIMA-Mini Academic System - Class Diagram v1 (Initial)
+    %% =========================================================
+
+    class User {
+        <<abstract>>
+        #String idUser
+        #String nama
+        #String email
+        #String passwordHash
+        #String role
+        +login(email: String, password: String) Boolean
+        +logout() void
+        +updateProfile(nama: String, email: String) void
+        +aksesPortalAkademik() void
+    }
+
+    class Mahasiswa {
+        -String nim
+        -String programStudi
+        -int angkatan
+        -int semesterAktif
+        -double ipk
+        -String statusAktif
+        +ajukanKRS(course: Course) Enrollment
+        +batalkanKRS(enrollmentId: String) void
+        +validasiMaxSKS(maxSks: int) Boolean
+        +cekPrasyarat(course: Course) Boolean
+        +cekDoubleEnrollment(course: Course) Boolean
+        +cekJadwalBentrok(schedule: Schedule) Boolean
+        +lihatJadwal() List~Schedule~
+        +lihatTranskrip() List~Grade~
+        +hitungIPK() double
+        +bayarTagihan(paymentId: String) Payment
+        +cetakKartuUjian() String
+    }
+
+    class Dosen {
+        -String nidn
+        -String departemen
+        -String jabatanFungsional
+        +approveKRS(enrollment: Enrollment) Boolean
+        +tolakKRS(enrollment: Enrollment, alasan: String) void
+        +inputNilai(enrollment: Enrollment, nilaiAngka: double) Grade
+        +lihatJadwalMengajar() List~Schedule~
+    }
+
+    class Admin {
+        -String idAdmin
+        -String unitKerja
+        +kelolaCourse(course: Course) void
+        +kelolaJadwal(schedule: Schedule) void
+        +verifikasiPMB(calon: CalonMahasiswa) Mahasiswa
+        +verifikasiPembayaran(payment: Payment) Boolean
+        +buatTagihan(mahasiswa: Mahasiswa, jumlah: double) Payment
+    }
+
+    class CalonMahasiswa {
+        -String noPendaftaran
+        -String asalSekolah
+        -String jalurMasuk
+        -String statusSeleksi
+        -String programStudiPilihan
+        +daftarPMB() void
+        +uploadBerkas(dokumen: String) Boolean
+        +lihatStatusSeleksi() String
+        +bayarPendaftaran(jumlah: double) Payment
+    }
+
+    class Course {
+        -String kode
+        -String nama
+        -int sks
+        -List~Course~ prasyarat
+        -int kuota
+        +tambahPrasyarat(course: Course) void
+        +cekKuotaTersedia() Boolean
+        +getInfoCourse() String
+    }
+
+    class Enrollment {
+        -String idEnrollment
+        -String semester
+        -String statusKRS
+        -Date tanggalDaftar
+        +submitKRS() Boolean
+        +validasiKRS() Boolean
+        +ubahStatus(status: String) void
+        +getTotalSKS() int
+    }
+
+    class Schedule {
+        -String idSchedule
+        -String hari
+        -String jamMulai
+        -String jamSelesai
+        -String ruangan
+        +cekBentrok(other: Schedule) Boolean
+        +updateRuangan(ruanganBaru: String) void
+    }
+
+    class Grade {
+        -String idGrade
+        -double nilaiAngka
+        -String nilaiHuruf
+        -double bobot
+        -Date tanggalInput
+        +konversiNilaiHuruf() String
+        +hitungBobot() double
+    }
+
+    class Payment {
+        -String idTagihan
+        -double jumlah
+        -String statusPembayaran
+        -Date tanggalBayar
+        -String jenisTagihan
+        +prosesPembayaran(metode: String) Boolean
+        +validasiLunas() Boolean
+        +cetakBuktiBayar() String
+    }
+
+    %% Inheritance Relationships
+    User <|-- Mahasiswa
+    User <|-- Dosen
+    User <|-- Admin
+    User <|-- CalonMahasiswa
+
+    %% Composition Relationships (Strong Lifecycle Ownership)
+    Course "1" *-- "1..*" Schedule : memiliki jadwal
+    Enrollment "1" *-- "0..1" Grade : menghasilkan nilai
+
+    %% Aggregation Relationships (Weak / Shared Ownership)
+    Dosen "1" o-- "0..*" Schedule : mengampu
+    Dosen "1" o-- "0..*" Mahasiswa : membimbing (PA)
+
+    %% Associations & Self-References (v1 - Before SOLID Refactoring)
+    Mahasiswa "1" -- "0..*" Enrollment : mengajukan
+    Course "1" -- "0..*" Enrollment : diambil pada
+    Mahasiswa "0..*" -- "0..*" Course : mengambil langsung
+    Course "0..*" --> "0..*" Course : prasyarat
+    Mahasiswa "1" -- "0..*" Payment : memiliki tagihan
+    CalonMahasiswa "1" -- "0..*" Payment : membayar PMB
+    Admin "1" --> "0..*" Payment : memverifikasi
+    Admin "1" --> "0..*" CalonMahasiswa : memverifikasi PMB
