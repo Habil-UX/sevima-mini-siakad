@@ -122,7 +122,19 @@ uvicorn app.main:app --reload
 
 - **Sequence Diagram Observer Pattern**: [docs/sequence-observer.mmd](docs/sequence-observer.mmd)
 
-### 7. Menjalankan Unit Tests & Coverage (Minimum 80%)
+### 7. Daftar Endpoint Modul Nilai & Transkrip (`/api/grades` — Minggu 9 & 10)
+| Method | Endpoint | Deskripsi | Status Code |
+| :---: | :--- | :--- | :--- |
+| `PUT` | `/api/grades/kelas/{kelas_id}/nilai/{nim}` | Input/edit nilai oleh dosen pengampu (`X-Dosen-Id`, cek presensi ≥ 75%, audit trail) | `200`, `400`, `401`, `403`, `404` |
+| `GET` | `/api/grades/ips/{nim}/{semester}` | Hitung IPS semester (string `Decimal` `ROUND_HALF_UP`) | `200`, `404` |
+| `GET` | `/api/grades/ipk/{nim}` | Hitung IPK kumulatif & predikat kelulusan (*compute-on-read*) | `200`, `404` |
+| `GET` | `/api/grades/history/{nim}` | Riwayat perubahan nilai (*append-only audit trail*) | `200` |
+| `GET` | `/api/grades/transcript/{nim}` | Full academic record (JSON) | `200`, `404` |
+| `GET` | `/api/grades/transcript/{nim}/html` | Pratinjau HTML Transkrip Akademik resmi (Jinja2) | `200`, `404` |
+| `GET` | `/api/grades/transcript/{nim}/pdf` | Download Transkrip Akademik resmi PDF (ReportLab) | `200`, `404` |
+| `GET` | `/dosen/input-nilai` | Form web sederhana input & edit nilai dosen | `200` |
+
+### 8. Menjalankan Unit Tests & Coverage (Minimum 80%)
 ```bash
 pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=80
 ```
