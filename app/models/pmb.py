@@ -47,6 +47,14 @@ class JalurMasukModel(Base):
     )
 
 
+class NimCounter(Base):
+    __tablename__ = "nim_counter"
+
+    tahun: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kode_prodi: Mapped[str] = mapped_column(String(3), primary_key=True)
+    last_number: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class CalonMahasiswa(Base):
     __tablename__ = "calon_mahasiswa"
 

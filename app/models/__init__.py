@@ -2,6 +2,7 @@ from app.models.pmb import (
     CalonMahasiswa,
     JalurMasuk,
     JalurMasukModel,
+    NimCounter,
     ProgramStudi,
     StatusPendaftaran,
 )
@@ -9,6 +10,7 @@ from app.models.pmb import (
 __all__ = [
     "ProgramStudi",
     "JalurMasukModel",
+    "NimCounter",
     "CalonMahasiswa",
     "JalurMasuk",
     "StatusPendaftaran",

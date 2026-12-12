@@ -1,18 +1,21 @@
-import threading
 from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.pmb import CalonMahasiswa, StatusPendaftaran
-
-_NIM_PROCESS_LOCK = threading.Lock()
+from app.models.pmb import CalonMahasiswa, NimCounter, StatusPendaftaran
 
 
 def generate_nim(tahun: int, kode_prodi: str, db: Session) -> str:
     """
-    Generate NIM unik secara sequential dan thread-safe.
+    Generate NIM unik secara sequential menggunakan tabel counter di database
+    (nim_counter) dengan row-level locking (SELECT ... FOR UPDATE).
+
+    Catatan arsitektur (Minggu 4):
+    - Tidak menggunakan threading.Lock Python karena tidak melindungi multi-worker/multi-process.
+    - Tidak memanggil db.commit() di sini; hanya db.flush() agar seluruh alur
+      approve() berjalan dalam SATU transaksi atomik (commit/rollback di service).
 
     Format: [Tahun:4][Kode Prodi:3]-[Running Number:4]
     Contoh: 2026001-0001
@@ -24,34 +27,32 @@ def generate_nim(tahun: int, kode_prodi: str, db: Session) -> str:
     if len(kode) != 3 or not kode.isdigit():
         raise ValueError("Kode program studi harus berupa 3 digit angka (contoh: '001')")
 
-    prefix = f"{tahun:04d}{kode}-"
     dialect_name = db.bind.dialect.name if db.bind is not None else "sqlite"
 
-    with _NIM_PROCESS_LOCK:
-        stmt = (
-            select(CalonMahasiswa.nim)
-            .where(CalonMahasiswa.nim.like(f"{prefix}%"))
-            .order_by(CalonMahasiswa.nim.desc())
-            .limit(1)
+    stmt = select(NimCounter).where(
+        NimCounter.tahun == tahun,
+        NimCounter.kode_prodi == kode,
+    )
+    if dialect_name != "sqlite":
+        stmt = stmt.with_for_update()
+
+    counter = db.execute(stmt).scalar_one_or_none()
+    if counter is None:
+        # Eksplisit set last_number=0 karena default kolom baru berlaku saat INSERT
+        counter = NimCounter(tahun=tahun, kode_prodi=kode, last_number=0)
+        db.add(counter)
+
+    next_number = counter.last_number + 1
+    if next_number > 9999:
+        raise ValueError(
+            f"Nomor urut NIM untuk tahun {tahun} prodi {kode} telah mencapai batas maksimum 9999"
         )
 
-        # Row-level locking pada PostgreSQL/MySQL; pada SQLite gunakan transaksi
-        # standar SQLAlchemy + _NIM_PROCESS_LOCK + retry pada IntegrityError.
-        if dialect_name != "sqlite":
-            stmt = stmt.with_for_update()
+    counter.last_number = next_number
+    # Flush (bukan commit) agar tetap dalam satu transaksi atomik dengan approve()
+    db.flush()
 
-        last_nim = db.execute(stmt).scalar_one_or_none()
-
-        if last_nim is None:
-            next_number = 1
-        else:
-            last_sequence = int(last_nim.split("-")[1])
-            next_number = last_sequence + 1
-
-        if next_number > 9999:
-            raise ValueError(f"Nomor urut NIM untuk prefix {prefix} telah mencapai batas maksimum 9999")
-
-        return f"{prefix}{next_number:04d}"
+    return f"{tahun:04d}{kode}-{next_number:04d}"
 
 
 def assign_nim_with_retry(
@@ -59,21 +60,22 @@ def assign_nim_with_retry(
     tahun: int,
     kode_prodi: str,
     db: Session,
-    max_retries: int = 5,
+    max_retries: int = 3,
 ) -> str:
     """
-    Menetapkan NIM ke CalonMahasiswa secara idempotent dengan retry jika terjadi
-    IntegrityError akibat race condition pada concurrent approval.
+    Menetapkan NIM ke CalonMahasiswa secara atomik & idempotent dengan mekanisme
+    retry pada IntegrityError (safety net untuk race condition pembuatan counter pertama
+    atau bentrok UNIQUE constraint kolom nim).
     """
     if calon.status == StatusPendaftaran.approved and calon.nim:
         return calon.nim
 
     for attempt in range(max_retries):
-        new_nim = generate_nim(tahun=tahun, kode_prodi=kode_prodi, db=db)
-        calon.status = StatusPendaftaran.approved
-        calon.nim = new_nim
-        calon.approved_at = datetime.now(timezone.utc)
         try:
+            new_nim = generate_nim(tahun=tahun, kode_prodi=kode_prodi, db=db)
+            calon.status = StatusPendaftaran.approved
+            calon.nim = new_nim
+            calon.approved_at = datetime.now(timezone.utc)
             db.commit()
             db.refresh(calon)
             return calon.nim
