@@ -1,7 +1,8 @@
 classDiagram
     %% =========================================================
-    %% SEVIMA-Mini Academic System - Class Diagram Final (v2)
-    %% Refactored with SOLID Principles, Strategy & Factory Pattern
+    %% SEVIMA-Mini Academic System - Class Diagram Final (v2.1)
+    %% Refactored with SOLID, Strategy & Factory Pattern
+    %% Synchronized with Use Case, Sequence PMB & Sequence KRS
     %% =========================================================
 
     %% --- 1. User & Role Hierarchy (LSP-Compliant) ---
@@ -59,7 +60,7 @@ classDiagram
         -String jalurMasuk
         -String statusSeleksi
         -String programStudiPilihan
-        +daftarPMB() void
+        +daftarPMB(dataDiri: Map, programStudiPilihan: String) void
         +uploadBerkas(dokumen: String) Boolean
         +lihatStatusSeleksi() String
     }
@@ -67,7 +68,7 @@ classDiagram
     class UserFactory {
         <<factory>>
         +createUser(role: String, data: Map) User
-        +convertToMahasiswa(calon: CalonMahasiswa, nim: String) Mahasiswa
+        +konversiKeMahasiswa(calon: CalonMahasiswa, nim: String) Mahasiswa
     }
 
     %% --- 2. Core Academic Domain Entities ---
@@ -94,7 +95,7 @@ classDiagram
         -String jamMulai
         -String jamSelesai
         -String ruangan
-        +isBentrokDengan(other: Schedule) Boolean
+        +cekJadwalBentrok(other: Schedule) Boolean
         +updateRuangan(ruanganBaru: String) void
     }
 
@@ -130,9 +131,45 @@ classDiagram
         +cetakBuktiBayar() String
     }
 
-    %% --- 3. KRS Service & Strategy Pattern (SRP, OCP, DIP) ---
+    %% --- 3. Application Services & Controllers (Synced with Sequence Diagrams) ---
+    class SistemPMB {
+        <<service>>
+        -UserFactory userFactory
+        -PaymentService paymentService
+        -NotificationService notificationService
+        +validasiKelengkapanBerkas(calon: CalonMahasiswa) Boolean
+        +prosesSeleksi(calon: CalonMahasiswa) Boolean
+        +konversiKeMahasiswa(calon: CalonMahasiswa, nim: String) Mahasiswa
+        +batalkanPendaftaran(noPendaftaran: String) void
+    }
+
+    class PaymentService {
+        <<service>>
+        +buatTagihan(user: User, jumlah: double, jenisTagihan: String) Payment
+        +prosesPembayaran(idTagihan: String, metode: String) Boolean
+        +verifikasiPembayaran(payment: Payment) Boolean
+    }
+
+    class NotificationService {
+        <<service>>
+        +kirimNotifikasi(penerima: User, pesan: String) void
+        +kirimEmail(email: String, subjek: String, isi: String) Boolean
+    }
+
+    class KRSController {
+        <<controller>>
+        -KRSManager krsManager
+        +ajukanKRS(mahasiswa: Mahasiswa, course: Course, semester: String) Enrollment
+        +reviewKRS(enrollment: Enrollment) Enrollment
+        +approveKRS(dosen: Dosen, enrollment: Enrollment) Boolean
+        +tolakKRS(dosen: Dosen, enrollment: Enrollment, alasan: String) void
+    }
+
+    %% --- 4. KRS Service & Strategy Pattern (SRP, OCP, DIP) ---
     class KRSManager {
+        <<service>>
         -KRSValidator validator
+        -NotificationService notificationService
         +ajukanKRS(mahasiswa: Mahasiswa, course: Course, semester: String) Enrollment
         +batalkanKRS(enrollment: Enrollment) void
         +approveKRS(dosen: Dosen, enrollment: Enrollment) Boolean
@@ -211,8 +248,15 @@ classDiagram
     Admin "1" --> "0..*" Payment : memverifikasi
     Admin "1" --> "0..*" CalonMahasiswa : memverifikasi PMB
 
-    %% Service & Pattern Dependencies
+    %% Service, Controller & Pattern Dependencies
+    SistemPMB "1" --> "1" UserFactory : mengonversi pendaftar
+    SistemPMB "1" --> "1" PaymentService : membuat tagihan PMB
+    SistemPMB "1" --> "1" NotificationService : mengirim notifikasi
+    SistemPMB ..> CalonMahasiswa : memproses PMB
+    PaymentService ..> Payment : mengelola tagihan
+    KRSController "1" --> "1" KRSManager : mendelegasikan proses KRS
     KRSManager "1" --> "1" KRSValidator : mendelegasikan validasi
+    KRSManager "1" --> "1" NotificationService : memberi tahu Dosen PA & Mhs
     KRSManager ..> Enrollment : mengelola
     KRSManager ..> Payment : mengecek status lunas
     KRSValidator ..> ValidationResult : mengembalikan
