@@ -76,6 +76,7 @@ class Jadwal(Base):
     hari: Mapped[int] = mapped_column(Integer, nullable=False)  # 1=Senin .. 6=Sabtu
     jam_mulai: Mapped[time] = mapped_column(Time, nullable=False)
     jam_selesai: Mapped[time] = mapped_column(Time, nullable=False)
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
     kelas: Mapped[Kelas] = relationship("Kelas", back_populates="jadwals", lazy="joined")
     ruangan: Mapped[Ruangan] = relationship("Ruangan", back_populates="jadwals", lazy="joined")

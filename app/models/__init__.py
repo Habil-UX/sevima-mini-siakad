@@ -1,4 +1,5 @@
 from app.models.jadwal import Dosen, Jadwal, Kelas, Ruangan
+from app.models.outbox import OutboxEvent
 from app.models.krs import (
     KRS,
     KRSAuditLog,
@@ -39,4 +40,5 @@ __all__ = [
     "Dosen",
     "Kelas",
     "Jadwal",
+    "OutboxEvent",
 ]

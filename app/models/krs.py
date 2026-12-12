@@ -34,6 +34,8 @@ KRS_TRANSITION_TABLE: dict[tuple[KRSStatus, str], set[KRSStatus]] = {
     (KRSStatus.DRAFT, "mahasiswa"): {KRSStatus.SUBMITTED},
     (KRSStatus.SUBMITTED, "dosen_pa"): {KRSStatus.APPROVED, KRSStatus.REVISION},
     (KRSStatus.REVISION, "mahasiswa"): {KRSStatus.SUBMITTED},
+    (KRSStatus.SUBMITTED, "system"): {KRSStatus.REVISION},
+    (KRSStatus.APPROVED, "system"): {KRSStatus.REVISION},
 }
 
 
