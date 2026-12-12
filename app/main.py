@@ -5,7 +5,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.database import Base, SessionLocal, engine
+from app.routers.krs import router as krs_router
 from app.routers.pmb import router as pmb_router
+from app.services.krs_manager import seed_default_krs_data
 from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
 
 
@@ -16,6 +18,7 @@ async def lifespan(_app: FastAPI):
     try:
         seed_default_program_studi(db)
         seed_default_jalur_masuk(db)
+        seed_default_krs_data(db)
     finally:
         db.close()
     yield
@@ -47,6 +50,7 @@ async def validation_exception_handler(
 
 
 app.include_router(pmb_router)
+app.include_router(krs_router)
 
 
 @app.get("/", tags=["Health"])
