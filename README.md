@@ -134,7 +134,27 @@ uvicorn app.main:app --reload
 | `GET` | `/api/grades/transcript/{nim}/pdf` | Download Transkrip Akademik resmi PDF (ReportLab) | `200`, `404` |
 | `GET` | `/dosen/input-nilai` | Form web sederhana input & edit nilai dosen | `200` |
 
-### 8. Menjalankan Unit Tests & Coverage (Minimum 80%)
+### 8. Daftar Endpoint Modul Keuangan SPP (`/api/finance` — Minggu 11)
+| Method | Endpoint | Deskripsi | Status Code |
+| :---: | :--- | :--- | :--- |
+| `POST` | `/api/finance/billings/generate` | Generate tagihan SPP awal semester untuk mahasiswa aktif | `201` |
+| `POST` | `/api/finance/billings/{id}/late-fee` | Hitung denda keterlambatan & tandai `overdue` | `200`, `404` |
+| `POST` | `/api/finance/payments` | Catat pembayaran manual (`partial`/`paid`) | `201`, `404` |
+| `POST` | `/api/finance/webhook/payment` | Webhook payment gateway (verifikasi HMAC-SHA256) | `200`, `401` |
+| `GET` | `/api/finance/students/{nim}` | Ringkasan tagihan per mahasiswa (total, bayar, sisa) | `200` |
+| `GET` | `/api/finance/dashboard` | Dashboard keuangan, collection rate per prodi & AI report | `200` |
+
+### 9. Daftar Endpoint Modul Presensi QR (`/api/attendance` — Minggu 12)
+| Method | Endpoint | Deskripsi | Status Code |
+| :---: | :--- | :--- | :--- |
+| `GET` | `/api/attendance/qr/{schedule_id}` | Generate PNG QR Code + JWT HS256 (`X-Attendance-Token`) | `200`, `404` |
+| `POST` | `/api/attendance/scan` | Scan QR presensi (rate limit `429`, enrollment `403`, hadir/terlambat) | `200`, `400`, `403`, `429` |
+| `GET` | `/api/attendance/report/student/{nim}` | Persentase kehadiran mahasiswa per MK | `200` |
+| `GET` | `/api/attendance/report/kelas/{id}/warnings` | Daftar mahasiswa presensi `< 75%` (warning) | `200`, `404` |
+| `GET` | `/api/attendance/report/kelas/{id}/export.xlsx` | Ekspor laporan presensi kelas ke Excel `.xlsx` | `200`, `404` |
+| `GET` | `/api/attendance/insights` | AI Attendance Analyzer (pola absen & *early warning*) | `200` |
+
+### 10. Menjalankan Unit Tests & Coverage (Minimum 80%)
 ```bash
 pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=80
 ```
