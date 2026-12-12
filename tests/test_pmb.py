@@ -125,35 +125,88 @@ def test_approve_generate_nim(client: TestClient) -> None:
 
 
 def test_approve_idempotent(client: TestClient) -> None:
-    reg = client.post("/api/pmb/register", json=_sample_payload(email="idem@example.com"))
-    pendaftar_id = reg.json()["id"]
+    year = datetime.now(timezone.utc).year
+    reg1 = client.post("/api/pmb/register", json=_sample_payload(email="idem1@example.com"))
+    reg2 = client.post("/api/pmb/register", json=_sample_payload(email="idem2@example.com"))
+    id1 = reg1.json()["id"]
+    id2 = reg2.json()["id"]
 
-    first_approve = client.put(f"/api/pmb/approve/{pendaftar_id}")
+    first_approve = client.put(f"/api/pmb/approve/{id1}")
     assert first_approve.status_code == 200
     assert first_approve.json()["idempotent"] is False
     nim_first = first_approve.json()["data"]["nim"]
+    assert nim_first == f"{year}001-0001"
 
-    second_approve = client.put(f"/api/pmb/approve/{pendaftar_id}")
+    # Re-approve harus idempotent dan TIDAK meng-increment nim_counter
+    second_approve = client.put(f"/api/pmb/approve/{id1}")
     assert second_approve.status_code == 200
     assert second_approve.json()["idempotent"] is True
     assert second_approve.json()["data"]["nim"] == nim_first
 
+    # Pendaftar berikutnya harus tetap mendapat -0002 (bukan -0003)
+    next_approve = client.put(f"/api/pmb/approve/{id2}")
+    assert next_approve.status_code == 200
+    assert next_approve.json()["data"]["nim"] == f"{year}001-0002"
 
-def test_approve_invalid_data(client: TestClient, db_session: Session) -> None:
+
+def test_nim_sequence_resets_per_prodi(client: TestClient) -> None:
+    year = datetime.now(timezone.utc).year
+    ti = client.post(
+        "/api/pmb/register", json=_sample_payload(email="ti1@example.com", program_studi_id=1)
+    )
+    si = client.post(
+        "/api/pmb/register", json=_sample_payload(email="si1@example.com", program_studi_id=2)
+    )
+
+    app_ti = client.put(f"/api/pmb/approve/{ti.json()['id']}")
+    app_si = client.put(f"/api/pmb/approve/{si.json()['id']}")
+
+    assert app_ti.status_code == 200
+    assert app_si.status_code == 200
+    assert app_ti.json()["data"]["nim"] == f"{year}001-0001"
+    assert app_si.json()["data"]["nim"] == f"{year}002-0001"
+
+
+def test_approve_invalid_data(client: TestClient) -> None:
     not_found = client.put("/api/pmb/approve/9999")
     assert not_found.status_code == 404
 
     reg = client.post("/api/pmb/register", json=_sample_payload(email="rejected@example.com"))
     pendaftar_id = reg.json()["id"]
 
-    calon = db_session.get(CalonMahasiswa, pendaftar_id)
-    assert calon is not None
-    calon.status = StatusPendaftaran.rejected
-    db_session.commit()
+    # Tolak lewat endpoint reject
+    rej = client.put(f"/api/pmb/reject/{pendaftar_id}")
+    assert rej.status_code == 200
+    assert rej.json()["data"]["status"] == "rejected"
+    assert rej.json()["data"]["nim"] is None
 
+    # Approve pendaftar berstatus rejected harus 409 Conflict
     rejected_approve = client.put(f"/api/pmb/approve/{pendaftar_id}")
-    assert rejected_approve.status_code == 400
+    assert rejected_approve.status_code == 409
     assert "rejected" in rejected_approve.json()["detail"].lower()
+
+
+def test_reject_endpoint_and_terminal_state_conflict(client: TestClient) -> None:
+    assert client.put("/api/pmb/reject/9999").status_code == 404
+
+    reg = client.post("/api/pmb/register", json=_sample_payload(email="approved.rej@example.com"))
+    pid = reg.json()["id"]
+
+    # Approve dulu -> terminal state
+    assert client.put(f"/api/pmb/approve/{pid}").status_code == 200
+
+    # Reject pendaftar yang sudah approved -> 409 Conflict
+    conflict = client.put(f"/api/pmb/reject/{pid}")
+    assert conflict.status_code == 409
+    assert "approved" in conflict.json()["detail"].lower()
+
+    # Re-reject idempotent
+    reg2 = client.post("/api/pmb/register", json=_sample_payload(email="rej.idem@example.com"))
+    pid2 = reg2.json()["id"]
+    r1 = client.put(f"/api/pmb/reject/{pid2}")
+    r2 = client.put(f"/api/pmb/reject/{pid2}")
+    assert r1.status_code == 200 and r1.json()["idempotent"] is False
+    assert r2.status_code == 200 and r2.json()["idempotent"] is True
 
 
 def test_get_status_and_stats(client: TestClient, db_session: Session) -> None:
