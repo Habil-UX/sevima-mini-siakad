@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from app.database import Base  # noqa: E402
 import app.models.pmb  # noqa: E402, F401
+import app.models.krs  # noqa: E402, F401
 
 config = context.config
 

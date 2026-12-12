@@ -1,3 +1,11 @@
+from app.models.krs import (
+    KRS,
+    KRSDetail,
+    KRSStatus,
+    Matakuliah,
+    SkalaNilai,
+    prerequisite_table,
+)
 from app.models.pmb import (
     CalonMahasiswa,
     JalurMasuk,
@@ -14,4 +22,10 @@ __all__ = [
     "CalonMahasiswa",
     "JalurMasuk",
     "StatusPendaftaran",
+    "KRSStatus",
+    "Matakuliah",
+    "KRS",
+    "KRSDetail",
+    "SkalaNilai",
+    "prerequisite_table",
 ]
