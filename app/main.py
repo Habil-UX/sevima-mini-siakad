@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from app.database import Base, SessionLocal, engine
 from app.routers.krs import router as krs_router
 from app.routers.pmb import router as pmb_router
+from app.services.krs_exceptions import KRSError
 from app.services.krs_manager import seed_default_krs_data
 from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
 
@@ -46,6 +47,14 @@ async def validation_exception_handler(
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,
         content={"detail": "Validasi input gagal", "errors": errors},
+    )
+
+
+@app.exception_handler(KRSError)
+async def krs_exception_handler(_request: Request, exc: KRSError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message},
     )
 
 
