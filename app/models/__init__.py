@@ -1,3 +1,4 @@
+from app.models.jadwal import Dosen, Jadwal, Kelas, Ruangan
 from app.models.krs import (
     KRS,
     KRSAuditLog,
@@ -34,4 +35,8 @@ __all__ = [
     "KRSNotification",
     "SkalaNilai",
     "prerequisite_table",
+    "Ruangan",
+    "Dosen",
+    "Kelas",
+    "Jadwal",
 ]

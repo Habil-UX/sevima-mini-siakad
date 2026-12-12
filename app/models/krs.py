@@ -165,6 +165,9 @@ class KRSDetail(Base):
     kode_mk: Mapped[str] = mapped_column(
         String(20), ForeignKey("matakuliah.kode_mk", ondelete="RESTRICT"), nullable=False
     )
+    kelas_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("kelas.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     nilai: Mapped[str | None] = mapped_column(String(2), nullable=True)
 
     krs: Mapped[KRS] = relationship("KRS", back_populates="details")
