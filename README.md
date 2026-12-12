@@ -96,7 +96,15 @@ uvicorn app.main:app --reload
 | `PUT` | `/api/pmb/reject/{id}` | Tolak pendaftar `pending` (terminal state `rejected`) | `200`, `404`, `409` |
 | `GET` | `/api/pmb/stats` | Ringkasan statistik SQL (`GROUP BY` + `OUTER JOIN`) | `200` |
 
-### 5. Menjalankan Unit Tests & Coverage (Minimum 80%)
+### 5. Daftar Endpoint Modul KRS (`/api/krs` — Minggu 5)
+| Method | Endpoint | Deskripsi | Status Code |
+| :---: | :--- | :--- | :--- |
+| `POST` | `/api/krs/courses` | Tambah mata kuliah ke KRS (`DRAFT`/`REVISION`) dengan Chain of Responsibility | `200`, `400`, `404`, `409` |
+| `DELETE` | `/api/krs/courses` | Hapus mata kuliah dari KRS (`DRAFT`/`REVISION`) | `200`, `404`, `409` |
+| `GET` | `/api/krs/{nim}/{semester}` | Lihat detail KRS & total SKS mahasiswa per semester | `200`, `404` |
+| `GET` | `/api/krs/{nim}/{semester}/validate` | Validasi menyeluruh (*collect-all*) seluruh MK dalam KRS | `200`, `404` |
+
+### 6. Menjalankan Unit Tests & Coverage (Minimum 80%)
 ```bash
 pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=80
 ```
