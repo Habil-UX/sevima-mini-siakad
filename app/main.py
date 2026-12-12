@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.database import Base, SessionLocal, engine
 from app.routers.pmb import router as pmb_router
-from app.services.pmb_service import seed_default_program_studi
+from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
 
 
 @asynccontextmanager
@@ -15,6 +15,7 @@ async def lifespan(_app: FastAPI):
     db = SessionLocal()
     try:
         seed_default_program_studi(db)
+        seed_default_jalur_masuk(db)
     finally:
         db.close()
     yield

@@ -11,6 +11,7 @@ from app.schemas.pmb import (
 from app.services.pmb_service import (
     DuplicateEmailError,
     InvalidStatusTransitionError,
+    JalurMasukNotFoundError,
     PMBService,
     PendaftarNotFoundError,
     ProgramStudiNotFoundError,
@@ -38,7 +39,7 @@ def register_calon_mahasiswa(
         return CalonMahasiswaResponse.model_validate(calon)
     except DuplicateEmailError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    except ProgramStudiNotFoundError as exc:
+    except (ProgramStudiNotFoundError, JalurMasukNotFoundError) as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

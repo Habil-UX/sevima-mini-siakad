@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
-from app.services.pmb_service import seed_default_program_studi
+from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
 
 
 @pytest.fixture()
@@ -33,6 +33,7 @@ def db_session() -> Generator[Session, None, None]:
 
     db = TestingSessionLocal()
     seed_default_program_studi(db)
+    seed_default_jalur_masuk(db)
     try:
         yield db
     finally:

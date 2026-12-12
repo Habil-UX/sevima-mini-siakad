@@ -36,23 +36,34 @@ class ProgramStudi(Base):
     )
 
 
+class JalurMasukModel(Base):
+    __tablename__ = "jalur_masuk"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    nama: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
+
+    pendaftar: Mapped[list["CalonMahasiswa"]] = relationship(
+        "CalonMahasiswa", back_populates="jalur_masuk"
+    )
+
+
 class CalonMahasiswa(Base):
     __tablename__ = "calon_mahasiswa"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     nama_lengkap: Mapped[str] = mapped_column(String(150), nullable=False)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
-    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    phone: Mapped[str] = mapped_column(String(15), nullable=False)
     tanggal_lahir: Mapped[date] = mapped_column(Date, nullable=False)
     alamat: Mapped[str] = mapped_column(Text, nullable=False)
     program_studi_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("program_studi.id", ondelete="RESTRICT"), nullable=False
     )
-    jalur_masuk: Mapped[JalurMasuk] = mapped_column(
-        Enum(JalurMasuk, name="jalur_masuk_enum"), nullable=False
+    jalur_masuk_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("jalur_masuk.id", ondelete="RESTRICT"), nullable=False
     )
     status: Mapped[StatusPendaftaran] = mapped_column(
-        Enum(StatusPendaftaran, name="status_pendaftaran_enum"),
+        Enum(StatusPendaftaran, name="status_pendaftaran_enum", create_constraint=True),
         default=StatusPendaftaran.pending,
         nullable=False,
     )
@@ -66,6 +77,9 @@ class CalonMahasiswa(Base):
 
     program_studi: Mapped[ProgramStudi] = relationship(
         "ProgramStudi", back_populates="pendaftar"
+    )
+    jalur_masuk: Mapped[JalurMasukModel] = relationship(
+        "JalurMasukModel", back_populates="pendaftar"
     )
 
     @validates("email")
@@ -84,4 +98,3 @@ class CalonMahasiswa(Base):
                 "(contoh: 081234567890 atau +6281234567890)"
             )
         return cleaned
-

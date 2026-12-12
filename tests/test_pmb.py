@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.pmb import CalonMahasiswa, StatusPendaftaran
 from app.services.nim_generator import generate_nim
-from app.services.pmb_service import seed_default_program_studi
+from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
 
 
 def _sample_payload(**overrides) -> dict:
@@ -33,6 +33,14 @@ def test_register_success(client: TestClient) -> None:
     assert body["status"] == "pending"
     assert body["nim"] is None
     assert body["program_studi"]["kode"] == "001"
+    assert body["jalur_masuk"]["nama"] == "SNBT"
+
+    # Uji juga registrasi menggunakan jalur_masuk_id eksplisit (kontrak 3 tabel Video 3)
+    by_id_payload = _sample_payload(email="budi.id@example.com", jalur_masuk_id=1)
+    by_id_payload.pop("jalur_masuk")
+    resp_by_id = client.post("/api/pmb/register", json=by_id_payload)
+    assert resp_by_id.status_code == 201
+    assert resp_by_id.json()["jalur_masuk"]["nama"] == "SNBP"
 
 
 def test_register_duplicate_email(client: TestClient) -> None:
@@ -85,6 +93,12 @@ def test_register_invalid_prodi_returns_404(client: TestClient) -> None:
         json=_sample_payload(email="prodi.missing@example.com", program_studi_id=999),
     )
     assert response.status_code == 404
+
+    bad_jalur = client.post(
+        "/api/pmb/register",
+        json=_sample_payload(email="jalur.missing@example.com", jalur_masuk_id=999),
+    )
+    assert bad_jalur.status_code == 404
 
 
 def test_approve_generate_nim(client: TestClient) -> None:
@@ -196,6 +210,7 @@ def test_nim_generator_validation_and_swagger_docs(client: TestClient, db_sessio
         generate_nim(tahun=2026, kode_prodi="AB", db=db_session)
 
     assert seed_default_program_studi(db_session) == 0
+    assert seed_default_jalur_masuk(db_session) == 0
     assert client.get("/").status_code == 200
     assert client.get("/docs").status_code == 200
 

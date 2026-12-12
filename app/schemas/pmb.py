@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models.pmb import JalurMasuk, StatusPendaftaran
 
@@ -17,14 +17,22 @@ class ProgramStudiResponse(BaseModel):
     fakultas: str
 
 
+class JalurMasukResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nama: str
+
+
 class CalonMahasiswaCreate(BaseModel):
-    nama_lengkap: str = Field(..., min_length=2, max_length=150, examples=["Budi Santoso"])
+    nama_lengkap: str = Field(..., min_length=3, max_length=150, examples=["Budi Santoso"])
     email: EmailStr = Field(..., examples=["budi.santoso@example.com"])
     phone: str = Field(..., examples=["081234567890"])
     tanggal_lahir: date = Field(..., examples=["2005-05-15"])
     alamat: str = Field(..., min_length=5, examples=["Jl. Merdeka No. 10, Bandung"])
     program_studi_id: int = Field(..., gt=0, examples=[1])
-    jalur_masuk: JalurMasuk = Field(..., examples=["SNBT"])
+    jalur_masuk_id: int | None = Field(default=None, gt=0, examples=[2])
+    jalur_masuk: JalurMasuk | None = Field(default=None, examples=["SNBT"])
 
     @field_validator("nama_lengkap", "alamat")
     @classmethod
@@ -52,6 +60,12 @@ class CalonMahasiswaCreate(BaseModel):
             raise ValueError("Tanggal lahir harus sebelum hari ini")
         return value
 
+    @model_validator(mode="after")
+    def validate_jalur_masuk_provided(self) -> "CalonMahasiswaCreate":
+        if self.jalur_masuk_id is None and self.jalur_masuk is None:
+            raise ValueError("Harus menyertakan jalur_masuk_id atau jalur_masuk")
+        return self
+
 
 class CalonMahasiswaResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -63,12 +77,13 @@ class CalonMahasiswaResponse(BaseModel):
     tanggal_lahir: date
     alamat: str
     program_studi_id: int
-    jalur_masuk: JalurMasuk
+    jalur_masuk_id: int
     status: StatusPendaftaran
     nim: str | None = None
     created_at: datetime
     approved_at: datetime | None = None
     program_studi: ProgramStudiResponse | None = None
+    jalur_masuk: JalurMasukResponse | None = None
 
 
 class ApprovalResponse(BaseModel):
@@ -82,4 +97,3 @@ class PMBStatsResponse(BaseModel):
     by_status: dict[str, int]
     by_jalur_masuk: dict[str, int]
     by_program_studi: dict[str, int]
-

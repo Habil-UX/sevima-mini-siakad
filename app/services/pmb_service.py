@@ -4,7 +4,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.pmb import CalonMahasiswa, JalurMasuk, ProgramStudi, StatusPendaftaran
+from app.models.pmb import (
+    CalonMahasiswa,
+    JalurMasuk,
+    JalurMasukModel,
+    ProgramStudi,
+    StatusPendaftaran,
+)
 from app.schemas.pmb import CalonMahasiswaCreate, PMBStatsResponse
 from app.services.nim_generator import assign_nim_with_retry
 
@@ -14,12 +20,22 @@ DEFAULT_PROGRAM_STUDI = [
     {"kode": "003", "nama": "Teknik Elektro", "fakultas": "Fakultas Teknik"},
 ]
 
+DEFAULT_JALUR_MASUK = [
+    {"nama": JalurMasuk.SNBP.value},
+    {"nama": JalurMasuk.SNBT.value},
+    {"nama": JalurMasuk.Mandiri.value},
+]
+
 
 class DuplicateEmailError(Exception):
     pass
 
 
 class ProgramStudiNotFoundError(Exception):
+    pass
+
+
+class JalurMasukNotFoundError(Exception):
     pass
 
 
@@ -35,12 +51,33 @@ class PMBService:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def _resolve_jalur_masuk(self, payload: CalonMahasiswaCreate) -> JalurMasukModel:
+        if payload.jalur_masuk_id is not None:
+            jalur = self.db.get(JalurMasukModel, payload.jalur_masuk_id)
+            if jalur is None:
+                raise JalurMasukNotFoundError(
+                    f"Jalur masuk dengan id {payload.jalur_masuk_id} tidak ditemukan"
+                )
+            return jalur
+
+        assert payload.jalur_masuk is not None
+        jalur = self.db.execute(
+            select(JalurMasukModel).where(JalurMasukModel.nama == payload.jalur_masuk.value)
+        ).scalar_one_or_none()
+        if jalur is None:
+            raise JalurMasukNotFoundError(
+                f"Jalur masuk '{payload.jalur_masuk.value}' tidak ditemukan"
+            )
+        return jalur
+
     def register(self, payload: CalonMahasiswaCreate) -> CalonMahasiswa:
         prodi = self.db.get(ProgramStudi, payload.program_studi_id)
         if prodi is None:
             raise ProgramStudiNotFoundError(
                 f"Program studi dengan id {payload.program_studi_id} tidak ditemukan"
             )
+
+        jalur = self._resolve_jalur_masuk(payload)
 
         normalized_email = str(payload.email).strip().lower()
         existing = self.db.execute(
@@ -55,8 +92,8 @@ class PMBService:
             phone=payload.phone,
             tanggal_lahir=payload.tanggal_lahir,
             alamat=payload.alamat,
-            program_studi_id=payload.program_studi_id,
-            jalur_masuk=payload.jalur_masuk,
+            program_studi_id=prodi.id,
+            jalur_masuk_id=jalur.id,
             status=StatusPendaftaran.pending,
         )
         self.db.add(calon)
@@ -72,7 +109,10 @@ class PMBService:
     def get_status(self, pendaftar_id: int) -> CalonMahasiswa:
         stmt = (
             select(CalonMahasiswa)
-            .options(joinedload(CalonMahasiswa.program_studi))
+            .options(
+                joinedload(CalonMahasiswa.program_studi),
+                joinedload(CalonMahasiswa.jalur_masuk),
+            )
             .where(CalonMahasiswa.id == pendaftar_id)
         )
         calon = self.db.execute(stmt).scalar_one_or_none()
@@ -117,13 +157,11 @@ class PMBService:
             by_status[status_val.value] = count
 
         jalur_rows = self.db.execute(
-            select(CalonMahasiswa.jalur_masuk, func.count(CalonMahasiswa.id)).group_by(
-                CalonMahasiswa.jalur_masuk
-            )
+            select(JalurMasukModel.nama, func.count(CalonMahasiswa.id))
+            .outerjoin(CalonMahasiswa, JalurMasukModel.id == CalonMahasiswa.jalur_masuk_id)
+            .group_by(JalurMasukModel.id, JalurMasukModel.nama)
         ).all()
-        by_jalur = {jalur.value: 0 for jalur in JalurMasuk}
-        for jalur_val, count in jalur_rows:
-            by_jalur[jalur_val.value] = count
+        by_jalur = {nama: count for nama, count in jalur_rows}
 
         prodi_rows = self.db.execute(
             select(ProgramStudi.nama, func.count(CalonMahasiswa.id))
@@ -150,3 +188,13 @@ def seed_default_program_studi(db: Session) -> int:
     db.commit()
     return len(DEFAULT_PROGRAM_STUDI)
 
+
+def seed_default_jalur_masuk(db: Session) -> int:
+    existing_count = db.execute(select(func.count(JalurMasukModel.id))).scalar_one()
+    if existing_count > 0:
+        return 0
+
+    for item in DEFAULT_JALUR_MASUK:
+        db.add(JalurMasukModel(**item))
+    db.commit()
+    return len(DEFAULT_JALUR_MASUK)

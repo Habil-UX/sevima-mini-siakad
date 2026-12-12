@@ -1,4 +1,15 @@
-from app.models.pmb import CalonMahasiswa, JalurMasuk, ProgramStudi, StatusPendaftaran
+from app.models.pmb import (
+    CalonMahasiswa,
+    JalurMasuk,
+    JalurMasukModel,
+    ProgramStudi,
+    StatusPendaftaran,
+)
 
-__all__ = ["ProgramStudi", "CalonMahasiswa", "JalurMasuk", "StatusPendaftaran"]
-
+__all__ = [
+    "ProgramStudi",
+    "JalurMasukModel",
+    "CalonMahasiswa",
+    "JalurMasuk",
+    "StatusPendaftaran",
+]
