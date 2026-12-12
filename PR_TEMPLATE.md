@@ -23,6 +23,7 @@
 ## 4. Risks & Limitations (Honest Assessment)
 - Pengujian otomatis saat ini menggunakan **SQLite in-memory (`StaticPool`)**, yang mengabaikan `FOR UPDATE` dan tidak menguji *row-level locking* secara nyata seperti pada MySQL InnoDB/PostgreSQL.
 - Parameter `dosen_pa_id` pada `POST /api/krs/{nim}/{semester}/approve` dan `/revise` sementara dikirim melalui request body karena modul autentikasi/JWT belum diimplementasikan (idealnya diambil dari identitas user terautentikasi).
+- Query deteksi bentrok jadwal pada `SchedulingService` saat ini belum memfilter `semester` aktif (akan disinkronkan bersama integrasi penuh KRS & Observer Pattern di Minggu 8).
 - *Load testing* untuk skenario *concurrent approval* skala produksi (ratusan request simultan) belum dijalankan pada server MySQL terpisah dan perlu diverifikasi manual sebelum deployment produksi.
 
 ## 5. How to Test

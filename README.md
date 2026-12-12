@@ -108,7 +108,15 @@ uvicorn app.main:app --reload
 | `POST` | `/api/krs/{nim}/{semester}/revise` | Minta revisi KRS oleh Dosen PA (`SUBMITTED` → `REVISION`, catatan wajib) | `200`, `400`, `403`, `404`, `409` |
 | `POST` | `/api/krs/recommend` | **Bonus (+10%)**: Rekomendasi jadwal KRS optimal berbasis CSP Backtracking | `200`, `404` |
 
-### 6. Menjalankan Unit Tests & Coverage (Minimum 80%)
+### 6. Daftar Endpoint Modul Jadwal & Ruangan (`/api/schedules` — Minggu 7)
+| Method | Endpoint | Deskripsi | Status Code |
+| :---: | :--- | :--- | :--- |
+| `POST` | `/api/schedules` | Buat jadwal kuliah baru (lock `Ruangan`→`Dosen`, cek bentrok 3D & kapasitas) | `201`, `400`, `404`, `409` |
+| `PUT` | `/api/schedules/{id}` | Perbarui jadwal kuliah (kecualikan bentrok terhadap diri sendiri) | `200`, `400`, `404`, `409` |
+| `DELETE` | `/api/schedules/{id}` | Hapus jadwal kuliah | `200`, `404` |
+| `GET` | `/api/schedules/conflicts` | Daftar seluruh `room_conflict` & `lecturer_conflict` (Sweep-Line $O(n \log n + k)$) | `200` |
+
+### 7. Menjalankan Unit Tests & Coverage (Minimum 80%)
 ```bash
 pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=80
 ```
