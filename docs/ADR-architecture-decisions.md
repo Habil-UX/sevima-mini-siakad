@@ -1,29 +1,26 @@
-# Architecture Decision Record (ADR-001): Desain Class Diagram & Pola Arsitektur Sistem Akademik SEVIMA-Mini
+# Architecture Decision Record (ADR-001): Desain Arsitektur UML Sistem Akademik SEVIMA-Mini
 
-**Status**: Accepted | **Tanggal**: Minggu 1 | **Lingkup**: Domain Model & Core Class Architecture (PMB, KRS, Jadwal, Nilai, Pembayaran)
+**Status**: Accepted (Updated Week 2) | **Lingkup**: Class, Use Case & Sequence Architecture (PMB, KRS, Jadwal, Nilai, Pembayaran)
 
 ---
 
 ## 1. Konteks Arsitektur
-Sistem informasi akademik (**SEVIMA-Mini**) mengelola alur bisnis kritis mulai dari Penerimaan Mahasiswa Baru (PMB), pengisian & validasi Kartu Rencana Studi (KRS), penjadwalan kuliah, penilaian, hingga pembayaran tagihan. Pada iterasi desain awal (`v1`), seluruh peran pengguna diletakkan dalam hierarki pewarisan datar, logika validasi KRS tertanam di dalam entitas `Mahasiswa` (11 method — indikasi *God Object*), dan relasi prasyarat mata kuliah menggunakan *self-reference* langsung yang rawan *circular dependency*. Diperlukan keputusan arsitektur berbasis prinsip **SOLID** agar desain bersih, mudah diuji, dan siap diimplementasikan pada Minggu 3–16.
+Sistem informasi akademik (**SEVIMA-Mini**) menangani alur bisnis kritis mulai dari PMB, pengisian & validasi KRS, penjadwalan, penilaian, hingga pembayaran. Pada desain awal (`v1`), pewarisan peran datar melanggar LSP, `Mahasiswa` menjadi *God Object* (11 method), dan prasyarat mata kuliah memakai *self-reference* rawan siklik. Pada **Minggu 2**, pemodelan skenario dinamis (Use Case & Sequence Diagram) juga menuntut pemisahan lapisan *Application Service/Controller* serta penanganan kegagalan (*alternate flow*) yang eksplisit.
 
 ---
 
-## 2. Keputusan Arsitektur: Struktur Class & Relasi UML
+## 2. Keputusan Arsitektur: Struktur Class, Relasi & Layering
 
 ### A. Hierarki Inheritance Berbasis Perilaku (`User` → `AcademicUser`)
-- **Keputusan**: Memisahkan `User` (autentikasi & profil dasar) dari `AcademicUser` (kontrak portal akademik untuk `Mahasiswa` dan `Dosen`), sementara `Admin` dan `CalonMahasiswa` mewarisi `User` secara langsung.
-- **Alasan**: Memenuhi **Liskov Substitution Principle (LSP)**. `CalonMahasiswa` tidak dipaksa mewarisi perilaku portal akademik aktif, sehingga transisi status dari pendaftar ke mahasiswa aktif menjadi eksplisit tanpa tumpang tindih peran.
+- Memisahkan `User` (autentikasi & profil dasar) dari `AcademicUser` (kontrak portal akademik untuk `Mahasiswa` dan `Dosen`), sementara `Admin` dan `CalonMahasiswa` mewarisi `User` langsung untuk menegakkan **Liskov Substitution Principle (LSP)**.
 
-### B. Pemilihan Relasi: Composition (`*--`) vs Aggregation (`o--`) vs Association (`--`)
-- **Composition (`*--`)** digunakan untuk kepemilikan siklus hidup yang kuat (*strong ownership*):
-  - `Course (1) *-- (1..*) Schedule`: Jadwal kelas tidak bermakna tanpa mata kuliah yang dijadwalkan.
-  - `Course (1) *-- (0..*) CoursePrerequisite`: Aturan prasyarat (beserta `minNilaiHuruf`) merupakan bagian integral dari definisi mata kuliah dan mencegah *direct self-loop* pada `Course`.
-  - `Enrollment (1) *-- (0..1) Grade`: Nilai hanya eksis untuk pendaftaran mata kuliah yang sah.
-- **Aggregation (`o--`)** digunakan untuk kepemilikan lemah (*shared/independent lifecycle*):
-  - `Dosen (1) o-- (0..*) Schedule` dan `Dosen (1) o-- (0..*) Mahasiswa`: Pergantian dosen pengampu atau Dosen PA tidak menghapus data jadwal maupun mahasiswa.
-  - `KRSValidator (1) o-- (1..*) ValidationRule`: Aturan validasi disuntikkan (*injected*) secara modular dan dapat dipakai ulang.
-- **Associative Class (`Enrollment`)**: Memecah relasi *many-to-many* antara `Mahasiswa` dan `Course` secara satu pintu untuk menghilangkan relasi redundan, serta menyatukan tagihan melalui `User (1) -- (0..*) Payment` secara polimorfik (mencakup tagihan PMB dan UKT).
+### B. Pemilihan Relasi UML: Composition (`*--`) vs Aggregation (`o--`) vs Association (`--`)
+- **Composition (`*--`)** (*strong lifecycle ownership*): `Course *-- Schedule`, `Course *-- CoursePrerequisite` (menyimpan `minNilaiHuruf` & mencegah self-loop), dan `Enrollment *-- Grade`.
+- **Aggregation (`o--`)** (*independent lifecycle*): `Dosen o-- Schedule`, `Dosen o-- Mahasiswa` (PA), serta `KRSValidator o-- ValidationRule`.
+- **Associative & Polymorphic Association**: Hubungan *many-to-many* `Mahasiswa`–`Course` satu pintu melalui `Enrollment`; tagihan PMB dan UKT disatukan secara polimorfik melalui `User (1) -- (0..*) Payment`.
+
+### C. Lapisan Application Service & Controller (Refinement Minggu 2)
+- Untuk menyinkronkan kontrak pemanggilan pada Sequence Diagram tanpa membebani entitas domain, ditambahkan layanan terfokus (masing-masing ≤ 4 method): `SistemPMB`, `PaymentService`, `NotificationService`, dan `KRSController` (mendelegasikan ke `KRSManager`).
 
 ---
 
@@ -31,19 +28,14 @@ Sistem informasi akademik (**SEVIMA-Mini**) mengelola alur bisnis kritis mulai d
 
 | Pattern | Komponen | Masalah yang Diselesaikan | Prinsip SOLID |
 | :--- | :--- | :--- | :--- |
-| **Strategy Pattern** | `KRSManager`, `KRSValidator`, `ValidationRule`, `MaxSKSValidationRule`, `PrerequisiteValidationRule`, `DuplicateEnrollmentRule`, `ScheduleConflictRule` | Memisahkan aturan validasi KRS (maks 24 SKS, cek prasyarat, cegah *double enrollment*, cek jadwal bentrok) dari entitas `Mahasiswa` & `Enrollment`. | **SRP**, **OCP**, **DIP** |
-| **Factory Pattern** | `UserFactory` (`createUser`, `convertToMahasiswa`) | Memusatkan logika pembuatan objek peran pengguna serta konversi `CalonMahasiswa` menjadi `Mahasiswa` (termasuk penetapan NIM) agar `Admin` tidak terikat langsung pada konstruktor konkret. | **SRP**, **DIP** |
+| **Strategy Pattern** | `KRSManager`, `KRSValidator`, `ValidationRule` + 4 rule konkret (`MaxSKS`, `Prerequisite`, `DuplicateEnrollment`, `ScheduleConflict`) | Memisahkan aturan validasi KRS (maks 24 SKS, prasyarat, double enrollment, jadwal bentrok via `cekJadwalBentrok()`) dari entitas domain. | **SRP**, **OCP**, **DIP** |
+| **Factory Pattern** | `UserFactory` (`createUser`, `konversiKeMahasiswa`) | Memusatkan instansiasi user & konversi `CalonMahasiswa` → `Mahasiswa` agar `SistemPMB` & `Admin` tidak terikat konstruktor konkret. | **SRP**, **DIP** |
+| **Facade / Controller** | `KRSController`, `SistemPMB` | Menjadi orkestrator titik masuk skenario bisnis, *eager loading* konteks data, dan penanganan *alternate flow* (`Draft` / pembatalan). | **SRP**, **ISP** |
 
 ---
 
 ## 4. Trade-off Desain & Mitigasi
 
-1. **Peningkatan Jumlah Class (Kompleksitas Struktural vs Maintainability)**
-   - *Trade-off*: Penerapan Strategy Pattern (`ValidationRule` + 4 concrete rules + `ValidationResult`), `AcademicUser`, `CoursePrerequisite`, dan `UserFactory` menambah jumlah class dari 10 (`v1`) menjadi 20 (`v2`).
-   - *Justifikasi & Mitigasi*: Overhead ini sebanding dengan kemudahan pengujian unit (*unit testing*) per aturan validasi dan kemudahan menambah kebijakan akademik baru tanpa menyentuh kode inti. Struktur folder paket (`models/`, `services/krs/`, `factories/`) akan menjaga navigasi kode tetap rapi.
-2. **Eksekusi Validasi Berantai vs Performa Query Database**
-   - *Trade-off*: Memisahkan aturan validasi ke beberapa class independen berpotensi memicu beberapa query berulang (misalnya mengambil riwayat `Grade` dan `Schedule` secara terpisah).
-   - *Mitigasi*: Pada fase implementasi, `KRSManager` dapat melakukan *eager loading* konteks pendaftaran (`existingEnrollments`, riwayat nilai, dan jadwal) sebelum meneruskannya ke `KRSValidator.validateAll()`.
-3. **Polimorfisme `User` – `Payment`**
-   - *Trade-off*: Menautkan `Payment` ke `User` berarti secara tipe statis `Dosen`/`Admin` juga mewarisi relasi tersebut.
-   - *Mitigasi*: Validasi otorisasi jenis tagihan (`PMB` hanya untuk `CalonMahasiswa`, `UKT` hanya untuk `Mahasiswa`) ditegakkan pada lapisan layanan pembayaran (*Billing/Payment Service*).
+1. **Jumlah Class Bertambah vs Kemudahan Maintenance**: Penambahan Strategy Rules, `UserFactory`, dan service layer menambah jumlah class dari 10 (`v1`) menjadi 24 (`v2.1`). *Mitigasi*: Semua class kecil (≤ 4 method), mudah diuji secara terisolasi, dan diorganisir dalam paket (`models/`, `services/`, `controllers/`, `factories/`).
+2. **Validasi Modular vs Performa Query DB**: Pemisahan rule validasi berpotensi memicu query berulang. *Mitigasi*: `KRSController` melakukan *eager loading* status pembayaran, `existingEnrollments`, `riwayatNilai`, dan `schedules` sebelum memanggil `KRSValidator.validateAll()`.
+3. **Konsistensi State pada Alternate Flow**: Kegagalan pembayaran PMB atau penolakan KRS berisiko meninggalkan state tidak konsisten. *Mitigasi*: Transaksi gagal secara eksplisit mengembalikan status ke `DIBATALKAN` (PMB) atau mempertahankan status `Draft` (KRS) disertai notifikasi via `NotificationService`.

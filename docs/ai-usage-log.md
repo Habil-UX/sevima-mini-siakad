@@ -1,50 +1,51 @@
-# AI Usage Log & Analisis Revisi Desain (Minggu 1)
+# AI Usage Log & Analisis Revisi Desain (Minggu 1 & Minggu 2)
 
-Dokumen ini mencatat pemanfaatan AI LLM selama fase perancangan sistem informasi akademik **SEVIMA-Mini** (Minggu 1), perbandingan antara output awal (`v1`) dan hasil refactoring final (`v2`), serta justifikasi teknis setiap perubahan.
-
----
-
-## 1. Ringkasan Prompt yang Digunakan
-
-Salinan lengkap seluruh prompt tersimpan di [minggu-1-prompts.md](../prompts/minggu-1-prompts.md). Ringkasan eksekusi prompt:
-
-| No | Tahap | Fokus Prompt | Output / Artefak |
-| :-: | :--- | :--- | :--- |
-| 1 | Analisis Domain | Identifikasi entitas, atribut kunci, dan relasi 5 modul (PMB, KRS, Jadwal, Nilai, Pembayaran) | `README.md` |
-| 2 | Generasi Awal | Pembuatan Class Diagram UML baseline dalam format Mermaid dengan visibility & kardinalitas | `diagrams/class-diagram-v1.mmd` |
-| 3 | Audit SOLID | Deteksi pelanggaran LSP, SRP, DIP, God Object (>10 method), dan circular dependency | Daftar temuan audit (bagian 2 & 3 di bawah) |
-| 4 | Refactoring v2 | Pemisahan `AcademicUser`, `CoursePrerequisite`, `UserFactory`, serta Strategy Pattern validasi KRS | `diagrams/class-diagram.mmd` |
-| 5 | Dokumentasi ADR | Penyusunan keputusan arsitektur, rasional relasi, design pattern, dan trade-off | `docs/ADR-architecture-decisions.md` |
+Dokumen ini mencatat pemanfaatan AI LLM selama fase perancangan sistem informasi akademik **SEVIMA-Mini** (Minggu 1 dan Minggu 2), daftar 7 prompt terbaik yang digunakan, perbandingan antara output awal AI dan hasil revisi manual/refactoring, serta justifikasi teknis setiap perubahan.
 
 ---
 
-## 2. Perbandingan Hasil Awal (`v1`) vs Revisi Final (`v2`)
+## 1. Daftar 7 Prompt Terbaik (Gabungan Minggu 1 & Minggu 2)
 
-| Aspek Desain | Hasil Awal AI (`diagrams/class-diagram-v1.mmd`) | Revisi Final (`diagrams/class-diagram.mmd`) | Status Audit |
+Salinan lengkap seluruh prompt tersimpan di [minggu-1-prompts.md](../prompts/minggu-1-prompts.md) dan [minggu-2-prompts.md](../prompts/minggu-2-prompts.md).
+
+| No | Minggu | Fokus Prompt Terbaik | Artefak yang Dihasilkan |
+| :-: | :-: | :--- | :--- |
+| 1 | M1 | **Analisis Domain 5 Modul** — Pemetaan entitas, atribut, dan batas modul PMB, KRS, Jadwal, Nilai, Pembayaran | `README.md` |
+| 2 | M1 | **Generasi Class Diagram Baseline (`v1`)** — Hierarki `User`, 5 class inti, visibility modifier, dan kardinalitas | `diagrams/class-diagram-v1.mmd` |
+| 3 | M1 | **Audit SOLID & Anti-Pattern** — Deteksi pelanggaran LSP, SRP, DIP, God Object (>10 method), dan circular dependency | Temuan Audit M1 |
+| 4 | M1 | **Refactoring Strategy & Factory Pattern (`v2`)** — Ekstraksi `ValidationRule`, `KRSValidator`, `AcademicUser`, `CoursePrerequisite`, dan `UserFactory` | `diagrams/class-diagram.mmd` |
+| 5 | M2 | **Use Case Diagram dengan `<<include>>` & `<<extend>>`** — Pemetaan 5 aktor dan alur kondisional (revisi berkas, tolak KRS, cetak kartu ujian) | `diagrams/usecase-diagram-v1.mmd`, `diagrams/usecase-diagram.mmd` |
+| 6 | M2 | **Sequence Diagram PMB & KRS dengan `alt/else`** — Skenario *happy path* dan *error handling* (berkas tidak lengkap, pembayaran expired, gagal validasi KRS, penolakan Dosen PA) | `diagrams/sequence-pmb.mmd`, `diagrams/sequence-krs.mmd` |
+| 7 | M2 | **Audit Sinkronisasi Cross-Diagram** — Penyelarasan partisipan & method Sequence Diagram ke Class Diagram (`SistemPMB`, `PaymentService`, `NotificationService`, `KRSController`, `cekJadwalBentrok()`, `konversiKeMahasiswa()`) | `diagrams/class-diagram.mmd` (v2.1), `docs/Final-UML-diagram.md` |
+
+---
+
+## 2. Perbandingan Hasil Awal AI vs Revisi Final
+
+### A. Minggu 1 — Class Diagram (`v1` vs `v2`)
+
+| Aspek Desain | Hasil Awal AI (`class-diagram-v1.mmd`) | Revisi Final (`class-diagram.mmd`) | Status Audit |
 | :--- | :--- | :--- | :---: |
-| **Hierarki `User` & `CalonMahasiswa`** | `Mahasiswa`, `Dosen`, `Admin`, dan `CalonMahasiswa` mewarisi langsung `User` yang memiliki method `aksesPortalAkademik()`. | Ditambahkan abstract class `AcademicUser` (induk `Mahasiswa` & `Dosen`). `User` hanya berisi identitas & autentikasi dasar; `CalonMahasiswa` dan `Admin` mewarisi `User` secara bersih tanpa tumpang tindih. | **Diperbaiki (LSP)** |
-| **Ukuran Class / God Object** | `Mahasiswa` memiliki **11 method** (mencampur data profil, pengajuan KRS, 4 method validasi KRS, pembayaran, transkrip, hingga cetak kartu ujian). | `Mahasiswa` dirampingkan menjadi **4 method** fokus pada state/query mahasiswa. Orkes transaksi KRS dipindahkan ke `KRSManager` (4 method). Seluruh class memiliki ≤ 4 method. | **Diperbaiki (SRP)** |
-| **Logika Validasi KRS** | Validasi SKS maks 24, cek prasyarat, double enrollment, dan jadwal bentrok tertanam langsung di `Mahasiswa` & `Enrollment`. | Diekstrak menggunakan **Strategy Pattern**: `KRSValidator` bergantung pada interface `ValidationRule` dengan 4 implementasi konkret (`MaxSKSValidationRule`, `PrerequisiteValidationRule`, `DuplicateEnrollmentRule`, `ScheduleConflictRule`) + `ValidationResult`. | **Diperbaiki (SRP, OCP, DIP)** |
-| **Relasi `Mahasiswa` – `Course`** | Terdapat relasi redundan `Mahasiswa "0..*" -- "0..*" Course` sekaligus melalui `Enrollment`, membentuk segitiga relasi yang membingungkan. | Relasi langsung `Mahasiswa -- Course` dihapus. Hubungan many-to-many dipecah secara eksplisit dan satu pintu melalui kelas asosiatif `Enrollment`. | **Diperbaiki (Kardinalitas)** |
-| **Relasi Prasyarat `Course`** | `Course` menyimpan `List~Course~ prasyarat` dan self-reference `Course --> Course` tanpa metadata nilai minimum dan rawan circular dependency. | Dibuat entitas eksplisit `CoursePrerequisite` (Composition dari `Course`) yang menyimpan `minNilaiHuruf` dan `isWajib`, lalu mereferensikan `Course` prasyarat secara terarah. | **Diperbaiki (Acyclic)** |
-| **Konversi PMB & Pembuatan User** | `Admin.verifikasiPMB(calon)` mengembalikan objek `Mahasiswa` secara langsung (*tight coupling* pada konstruktor). | Diperkenalkan `UserFactory` (**Factory Pattern**) untuk menangani instansiasi `User` dan konversi `CalonMahasiswa` → `Mahasiswa`. | **Diperbaiki (DIP / Coupling)** |
-| **Relasi Pembayaran (`Payment`)** | Terduplikasi menjadi dua asosiasi terpisah (`Mahasiswa -- Payment` dan `CalonMahasiswa -- Payment`). | Disatukan secara polimorfik menjadi `User "1" -- "0..*" Payment`, menyederhanakan modul tagihan PMB dan UKT tanpa duplikasi kode. | **Diperbaiki (DRY / Polymorphism)** |
+| **Hierarki `User` & `CalonMahasiswa`** | `CalonMahasiswa` mewarisi langsung `User` termasuk `aksesPortalAkademik()`. | Ditambahkan `AcademicUser` (induk `Mahasiswa` & `Dosen`); `User` hanya berisi identitas & autentikasi dasar. | **Diperbaiki (LSP)** |
+| **Ukuran Class / God Object** | `Mahasiswa` memiliki **11 method** lintas domain. | `Mahasiswa` dirampingkan menjadi **4 method**; orkestrasi dipindah ke `KRSManager`. Seluruh class ≤ 4 method. | **Diperbaiki (SRP)** |
+| **Logika Validasi KRS** | Tertanam langsung di `Mahasiswa` & `Enrollment`. | Diekstrak ke **Strategy Pattern** (`KRSValidator` + interface `ValidationRule` + 4 concrete rules + `ValidationResult`). | **Diperbaiki (SRP, OCP, DIP)** |
+| **Relasi `Mahasiswa` – `Course`** | Relasi redundan `Mahasiswa -- Course` di samping `Enrollment`. | Relasi langsung dihapus; satu pintu melalui kelas asosiatif `Enrollment`. | **Diperbaiki (Kardinalitas)** |
+| **Relasi Prasyarat `Course`** | Self-reference `Course --> Course` tanpa metadata nilai minimal. | Diekstrak menjadi `CoursePrerequisite` (Composition dari `Course`) dengan `minNilaiHuruf`. | **Diperbaiki (Acyclic)** |
+| **Konversi PMB & Tagihan** | `Admin` langsung mengonstruksi `Mahasiswa`; relasi `Payment` terduplikasi. | Ditambahkan `UserFactory` (**Factory Pattern**) dan relasi polimorfik `User (1) -- (0..*) Payment`. | **Diperbaiki (DIP & DRY)** |
+
+### B. Minggu 2 — Use Case, Sequence Diagram & Sinkronisasi (`v1` vs Final)
+
+| Aspek Desain | Hasil Awal AI (Draft M2) | Revisi Final (M2 Sinkron) | Status Audit |
+| :--- | :--- | :--- | :---: |
+| **Aktor & Alur Use Case** | `usecase-diagram-v1.mmd` hanya memuat 4 aktor tanpa memisahkan `Calon Mahasiswa`, serta belum memodelkan alur gagal (`Revisi Berkas`, `Tolak KRS`). | `usecase-diagram.mmd` memisahkan `Calon Mahasiswa` vs `Sistem PMB`, serta melengkapi relasi `<<include>>` (`Validasi Berkas`, `Verifikasi Pembayaran`, `Hitung IPK`) dan `<<extend>>` (`Revisi Berkas`, `Tolak KRS`, `Cetak Kartu Ujian`). | **Disempurnakan** |
+| **Error Handling Sequence Diagram** | Draf awal sequence cenderung hanya menampilkan *happy path* (langsung sukses daftar/submit KRS). | Kedua sequence (`sequence-pmb.mmd` & `sequence-krs.mmd`) dilengkapi blok `alt / else` eksplisit: berkas tidak lengkap (HTTP 400), pembayaran expired/batal, gagal validasi KRS (HTTP 422, status tetap `Draft`), dan penolakan oleh `DosenPA`. | **Diperbaiki (Alternate Flow)** |
+| **Sinkronisasi Method Antar Diagram** | Partisipan & method di Sequence Diagram (`SistemPMB`, `PaymentService`, `NotificationService`, `KRSController`, `cekJadwalBentrok()`, `konversiKeMahasiswa()`) belum seluruhnya ada di Class Diagram M1. | `class-diagram.mmd` diperbarui ke v2.1: menambahkan layer service/controller yang kohesif (`SistemPMB`, `PaymentService`, `NotificationService`, `KRSController`) dan menyeragamkan nama method `Schedule.cekJadwalBentrok()` serta `UserFactory.konversiKeMahasiswa()`. | **100% Sinkron** |
 
 ---
 
 ## 3. Penjelasan Teknis Mengapa Revisi Diperlukan
 
-### 3.1. Pelanggaran Liskov Substitution Principle (LSP) pada `CalonMahasiswa`
-Pada `v1`, method `aksesPortalAkademik()` didefinisikan di base class `User`. Secara domain bisnis, `CalonMahasiswa` belum berstatus sivitas akademika dan tidak berhak mengakses portal KRS/nilai. Jika dipaksakan mewarisi method tersebut (lalu melempar `UnsupportedOperationException`), maka LSP dilanggar. Dengan memperkenalkan layer abstrak `AcademicUser`, hanya `Mahasiswa` dan `Dosen` yang memiliki kontrak portal akademik, sementara `User` murni menyimpan identitas autentikasi.
-
-### 3.2. Eliminasi God Object & Penerapan Single Responsibility Principle (SRP)
-Pada `v1`, `Mahasiswa` menampung 11 method lintas domain (akademik, validasi aturan KRS, finansial, dan pelaporan). Perubahan pada satu aturan bisnis (misalnya batas SKS untuk mahasiswa ber-IPK tinggi atau aturan cuti) akan memaksa modifikasi class `Mahasiswa`. Pemisahan `KRSManager` (orkestrasi) dan `KRSValidator` (eksekusi aturan) memastikan setiap class hanya memiliki **satu alasan untuk berubah**.
-
-### 3.3. Penerapan Dependency Inversion Principle (DIP) & Open/Closed Principle (OCP)
-Dengan **Strategy Pattern**, modul tingkat tinggi (`KRSManager` dan `KRSValidator`) tidak bergantung pada detail logika validasi konkret, melainkan pada abstraksi `ValidationRule`. Apabila di kemudian hari kampus menambahkan aturan baru (misalnya `TuitionPaidRule` atau `QuotaAvailabilityRule`), tim cukup membuat class baru yang mengimplementasikan `ValidationRule` dan mendaftarkannya ke `KRSValidator` tanpa mengubah kode yang sudah ada (*open for extension, closed for modification*).
-
-### 3.4. Penghapusan Circular Dependency & Pemodelan Prasyarat yang Akurat
-Menghapus relasi langsung `Mahasiswa -- Course` mencegah inkonsistensi data antara daftar mata kuliah mahasiswa dengan catatan `Enrollment`. Sementara itu, memisahkan `CoursePrerequisite` sebagai class tersendiri memungkinkan penyimpanan syarat nilai minimal (misalnya minimal nilai `C` untuk mengambil mata kuliah lanjutan) serta mempermudah deteksi graf siklik (*directed acyclic graph check*) pada saat administrasi kurikulum.
-
-### 3.5. Pemisahan Pembuatan Objek dengan Factory Pattern (`UserFactory`)
-Pada `v1`, `Admin` bertanggung jawab sekaligus memverifikasi dokumen PMB dan mengonstruksi objek `Mahasiswa`. Dengan mendelegasikan proses instansiasi dan transisi status `CalonMahasiswa` → `Mahasiswa` ke `UserFactory`, proses pembuatan NIM dan inisialisasi atribut default mahasiswa terpusat di satu tempat dan lebih mudah diuji secara terisolasi.
+1. **Penegakan LSP pada Hierarki Pengguna**: `CalonMahasiswa` belum berstatus mahasiswa aktif sehingga tidak boleh mewarisi kontrak `aksesPortalAkademik()`. Pemisahan `AcademicUser` mencegah pelanggaran *Liskov Substitution Principle*.
+2. **Eliminasi God Object & Penegakan SRP/OCP/DIP**: Memecah 11 method pada `Mahasiswa` dan mengekstrak validasi KRS ke Strategy Pattern (`ValidationRule`) membuat penambahan aturan akademik baru tidak memodifikasi kode inti dan mudah diuji secara unit.
+3. **Kelengkapan *Alternate Flow* pada Sequence Diagram**: Dalam sistem produksi, kegagalan berkas PMB, tagihan kadaluarsa, atau pelanggaran aturan KRS (prasyarat, SKS > 24, double enrollment, jadwal bentrok) adalah skenario harian yang wajib memiliki jalur pemulihan (*status `Draft`*, notifikasi revisi, atau pembatalan transaksi) agar tidak menghasilkan data korup (*orphan state*).
+4. **Traceability & Sinkronisasi Cross-Diagram**: Setiap panggilan pesan (*message call*) pada Sequence Diagram harus dapat dipetakan secara langsung ke method pada Class Diagram. Tanpa sinkronisasi (`SistemPMB`, `PaymentService`, `NotificationService`, `KRSController`, `cekJadwalBentrok()`, `konversiKeMahasiswa()`), implementasi kode pada Minggu 3–16 akan mengalami ketidaksesuaian kontrak antar modul.
