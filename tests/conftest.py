@@ -8,6 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
 from app.main import app
+from app.services.krs_manager import seed_default_krs_data
 from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
 
 
@@ -34,6 +35,7 @@ def db_session() -> Generator[Session, None, None]:
     db = TestingSessionLocal()
     seed_default_program_studi(db)
     seed_default_jalur_masuk(db)
+    seed_default_krs_data(db)
     try:
         yield db
     finally:
