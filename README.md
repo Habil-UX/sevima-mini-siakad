@@ -92,10 +92,11 @@ uvicorn app.main:app --reload
 | :---: | :--- | :--- | :--- |
 | `POST` | `/api/pmb/register` | Registrasi calon mahasiswa baru (status awal `pending`) | `201`, `400`, `404`, `409` |
 | `GET` | `/api/pmb/status/{id}` | Cek detail pendaftaran, status, dan NIM | `200`, `404` |
-| `PUT` | `/api/pmb/approve/{id}` | Approve pendaftar & generate NIM otomatis (idempotent) | `200`, `400`, `404` |
-| `GET` | `/api/pmb/stats` | Ringkasan statistik pendaftar (status, jalur masuk, prodi) | `200` |
+| `PUT` | `/api/pmb/approve/{id}` | Approve pendaftar & generate NIM via `nim_counter` (idempotent) | `200`, `400`, `404`, `409` |
+| `PUT` | `/api/pmb/reject/{id}` | Tolak pendaftar `pending` (terminal state `rejected`) | `200`, `404`, `409` |
+| `GET` | `/api/pmb/stats` | Ringkasan statistik SQL (`GROUP BY` + `OUTER JOIN`) | `200` |
 
-### 5. Menjalankan Unit Tests & Coverage
+### 5. Menjalankan Unit Tests & Coverage (Minimum 80%)
 ```bash
-pytest tests/ -v --cov=app --cov-report=term-missing
+pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=80
 ```
