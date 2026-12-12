@@ -150,10 +150,25 @@ classDiagram
         +verifikasiPembayaran(payment: Payment) Boolean
     }
 
+    class NotificationChannel {
+        <<interface>>
+        +kirim(penerima: User, subjek: String, pesan: String) Boolean
+    }
+
+    class EmailChannel {
+        +kirim(penerima: User, subjek: String, pesan: String) Boolean
+    }
+
+    class KRSObserver {
+        <<interface>>
+        +onKRSStatusChanged(enrollment: Enrollment, statusBaru: String) void
+    }
+
     class NotificationService {
         <<service>>
+        -NotificationChannel channel
         +kirimNotifikasi(penerima: User, pesan: String) void
-        +kirimEmail(email: String, subjek: String, isi: String) Boolean
+        +onKRSStatusChanged(enrollment: Enrollment, statusBaru: String) void
     }
 
     class KRSController {
@@ -169,9 +184,9 @@ classDiagram
     class KRSManager {
         <<service>>
         -KRSValidator validator
-        -NotificationService notificationService
+        -List~KRSObserver~ observers
+        +attachObserver(observer: KRSObserver) void
         +ajukanKRS(mahasiswa: Mahasiswa, course: Course, semester: String) Enrollment
-        +batalkanKRS(enrollment: Enrollment) void
         +approveKRS(dosen: Dosen, enrollment: Enrollment) Boolean
         +tolakKRS(dosen: Dosen, enrollment: Enrollment, alasan: String) void
     }
@@ -224,11 +239,13 @@ classDiagram
     AcademicUser <|-- Mahasiswa
     AcademicUser <|-- Dosen
 
-    %% Interface Realization (Strategy Pattern)
+    %% Interface Realization (Strategy, Observer & DIP Channel)
     ValidationRule <|.. MaxSKSValidationRule
     ValidationRule <|.. PrerequisiteValidationRule
     ValidationRule <|.. DuplicateEnrollmentRule
     ValidationRule <|.. ScheduleConflictRule
+    NotificationChannel <|.. EmailChannel
+    KRSObserver <|.. NotificationService
 
     %% Composition (Strong Lifecycle Ownership)
     Course "1" *-- "1..*" Schedule : memiliki jadwal
@@ -256,7 +273,8 @@ classDiagram
     PaymentService ..> Payment : mengelola tagihan
     KRSController "1" --> "1" KRSManager : mendelegasikan proses KRS
     KRSManager "1" --> "1" KRSValidator : mendelegasikan validasi
-    KRSManager "1" --> "1" NotificationService : memberi tahu Dosen PA & Mhs
+    KRSManager "1" o-- "0..*" KRSObserver : memberi notifikasi (Observer)
+    NotificationService "1" --> "1" NotificationChannel : mengirim via abstraksi (DIP)
     KRSManager ..> Enrollment : mengelola
     KRSManager ..> Payment : mengecek status lunas
     KRSValidator ..> ValidationResult : mengembalikan

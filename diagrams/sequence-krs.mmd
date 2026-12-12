@@ -1,7 +1,7 @@
 sequenceDiagram
     %% =========================================================
     %% SEVIMA-Mini - Sequence Diagram: Validasi KRS & Prasyarat
-    %% Menggunakan Strategy Pattern (KRSValidator + ValidationRule)
+    %% Strategy Pattern (KRSValidator), Loop, 4-Branch Alt & Observer Async
     %% =========================================================
 
     autonumber
@@ -13,7 +13,7 @@ sequenceDiagram
     actor DosenPA
 
     %% Langkah 1: Mahasiswa Submit KRS
-    Mahasiswa->>KRSController: ajukanKRS(mahasiswa, course, semester)
+    Mahasiswa->>KRSController: ajukanKRS(mahasiswa, daftarCourse, semester)
     activate KRSController
 
     %% Pengambilan Konteks Data (Eager Loading dari Database)
@@ -23,32 +23,38 @@ sequenceDiagram
     Database-->>KRSController: existingEnrollments
     KRSController->>Database: getRiwayatNilai(mahasiswa.nim)
     Database-->>KRSController: riwayatNilai (List~Grade~)
-    KRSController->>Database: getCoursePrerequisitesAndSchedules(course.kode)
-    Database-->>KRSController: prerequisites & schedules
 
-    %% Langkah 2-4: Delegasi Validasi ke KRSValidator (Strategy Pattern)
-    KRSController->>KRSValidator: validateAll(mahasiswa, course, existingEnrollments)
+    %% Langkah 2-4: Delegasi Validasi ke KRSValidator (Strategy Pattern + Loop)
+    KRSController->>KRSValidator: validateAll(mahasiswa, daftarCourse, existingEnrollments)
     activate KRSValidator
 
-    Note over KRSValidator: Eksekusi berurutan Strategy Rules (ValidationRule)
-    KRSValidator->>KRSValidator: PrerequisiteValidationRule.validate() -> isFulfilledBy(riwayatNilai)
-    KRSValidator->>KRSValidator: MaxSKSValidationRule.validate() -> totalSKS <= 24
-    KRSValidator->>KRSValidator: DuplicateEnrollmentRule.validate() -> cegah double enrollment
-    KRSValidator->>KRSValidator: ScheduleConflictRule.validate() -> cekJadwalBentrok(schedules)
+    loop Untuk setiap Course dalam daftarCourse
+        KRSValidator->>Database: getCoursePrerequisitesAndSchedules(course.kode)
+        Database-->>KRSValidator: prerequisites & schedules
+        KRSValidator->>KRSValidator: PrerequisiteValidationRule.validate() -> isFulfilledBy(riwayatNilai)
+        KRSValidator->>KRSValidator: DuplicateEnrollmentRule.validate() -> cegah double enrollment
+        KRSValidator->>KRSValidator: ScheduleConflictRule.validate() -> cekJadwalBentrok(schedules)
+    end
 
+    KRSValidator->>KRSValidator: MaxSKSValidationRule.validate() -> totalSKS <= 24
     KRSValidator-->>KRSController: validationResult (ValidationResult)
     deactivate KRSValidator
 
-    %% Langkah 5: Evaluasi Hasil Validasi (alt / else)
-    alt Gagal Validasi (Prasyarat tidak terpenuhi / SKS > 24 / Double Enrollment / Jadwal Bentrok)
+    %% Langkah 5: Evaluasi Hasil Validasi (4 Cabang alt / else)
+    alt Prasyarat Mata Kuliah Tidak Terpenuhi
         KRSController->>Database: saveOrKeepDraft(enrollment, status="Draft")
-        Database-->>KRSController: draftSaved
-        KRSController-->>Mahasiswa: Error 422: validationResult.getMessage() (Status tetap Draft)
+        KRSController-->>Mahasiswa: Error 422: Prasyarat mata kuliah belum lulus (Status: Draft)
+    else Total SKS Melebihi Batas Maksimal (> 24 SKS)
+        KRSController->>Database: saveOrKeepDraft(enrollment, status="Draft")
+        KRSController-->>Mahasiswa: Error 422: Total SKS melebihi batas 24 SKS (Status: Draft)
+    else Jadwal Kuliah Bentrok atau Double Enrollment
+        KRSController->>Database: saveOrKeepDraft(enrollment, status="Draft")
+        KRSController-->>Mahasiswa: Error 422: Jadwal bentrok / mata kuliah sudah diambil (Status: Draft)
     else Lulus Seluruh Validasi (validationResult.isValid() == true)
-        KRSController->>Database: saveEnrollment(mahasiswa, course, status="Pending Approval")
+        KRSController->>Database: saveEnrollment(mahasiswa, daftarCourse, status="Pending Approval")
         Database-->>KRSController: enrollmentSaved
-        KRSController->>NotificationService: kirimNotifikasi(dosenPA, "Pengajuan KRS menunggu approval")
-        NotificationService-->>DosenPA: Notifikasi Pengajuan KRS Baru
+        KRSController-)NotificationService: onKRSStatusChanged(enrollment, "Pending Approval")
+        NotificationService-)DosenPA: Async Notifikasi Pengajuan KRS Baru
         KRSController-->>Mahasiswa: Berhasil Submit KRS (Status: Pending Approval)
 
         %% Langkah 6: Review & Approval oleh Dosen PA
@@ -56,13 +62,13 @@ sequenceDiagram
         alt Dosen PA Menyetujui KRS
             DosenPA->>KRSController: approveKRS(dosenPA, enrollment)
             KRSController->>Database: updateEnrollmentStatus(idEnrollment, "Approved")
-            KRSController->>NotificationService: kirimNotifikasi(mahasiswa, "KRS telah disetujui Dosen PA")
-            NotificationService-->>Mahasiswa: Notifikasi KRS Disetujui
+            KRSController-)NotificationService: onKRSStatusChanged(enrollment, "Approved")
+            NotificationService-)Mahasiswa: Async Notifikasi KRS Disetujui
         else Dosen PA Menolak KRS
             DosenPA->>KRSController: tolakKRS(dosenPA, enrollment, alasan)
             KRSController->>Database: updateEnrollmentStatus(idEnrollment, "Rejected")
-            KRSController->>NotificationService: kirimNotifikasi(mahasiswa, "KRS ditolak: " + alasan)
-            NotificationService-->>Mahasiswa: Notifikasi Penolakan & Alasan Revisi
+            KRSController-)NotificationService: onKRSStatusChanged(enrollment, "Rejected")
+            NotificationService-)Mahasiswa: Async Notifikasi Penolakan & Alasan Revisi
         end
     end
     deactivate KRSController

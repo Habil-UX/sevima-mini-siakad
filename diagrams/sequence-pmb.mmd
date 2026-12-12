@@ -20,8 +20,8 @@ sequenceDiagram
     SistemPMB->>SistemPMB: validasiKelengkapanBerkas(calon)
 
     alt Berkas Tidak Lengkap / Tidak Valid
-        SistemPMB->>NotificationService: kirimNotifikasi(calon, "Berkas tidak lengkap, silakan revisi")
-        NotificationService-->>CalonMahasiswa: Email/Notifikasi Permintaan Revisi Berkas
+        SistemPMB-)NotificationService: kirimNotifikasi(calon, "Berkas tidak lengkap, silakan revisi")
+        NotificationService-)CalonMahasiswa: Async Email/Notifikasi Permintaan Revisi Berkas
         SistemPMB-->>CalonMahasiswa: Error 400: Kelengkapan berkas gagal, mohon unggah ulang
     else Berkas Lengkap & Valid
         SistemPMB->>Database: saveCalonMahasiswa(calon, status="MENUNGGU_BAYAR")
@@ -46,8 +46,8 @@ sequenceDiagram
             PaymentService-->>SistemPMB: paymentFailed("EXPIRED")
             SistemPMB->>SistemPMB: batalkanPendaftaran(noPendaftaran)
             SistemPMB->>Database: updateStatusSeleksi(noPendaftaran, "DIBATALKAN")
-            SistemPMB->>NotificationService: kirimNotifikasi(calon, "Pembayaran expired, pendaftaran dibatalkan")
-            NotificationService-->>CalonMahasiswa: Notifikasi Pembatalan Pendaftaran
+            SistemPMB-)NotificationService: kirimNotifikasi(calon, "Pembayaran expired, pendaftaran dibatalkan")
+            NotificationService-)CalonMahasiswa: Async Notifikasi Pembatalan Pendaftaran
             SistemPMB-->>CalonMahasiswa: Status Pendaftaran: DIBATALKAN
         else Pembayaran Terverifikasi (PAID)
             PaymentService->>Database: updatePaymentStatus(idTagihan, "PAID")
@@ -63,8 +63,8 @@ sequenceDiagram
             SistemPMB->>Database: updateStatusSeleksi(noPendaftaran, "LULUS")
 
             %% Langkah 6: Notifikasi NIM & Akun Aktif
-            SistemPMB->>NotificationService: kirimNotifikasi(mahasiswa, "Selamat! Akun & NIM aktif")
-            NotificationService-->>CalonMahasiswa: Email/Notifikasi NIM & Kredensial Portal Akademik
+            SistemPMB-)NotificationService: kirimNotifikasi(mahasiswa, "Selamat! Akun & NIM aktif")
+            NotificationService-)CalonMahasiswa: Async Email/Notifikasi NIM & Kredensial Portal Akademik
             SistemPMB-->>CalonMahasiswa: Pendaftaran Selesai (Status: LULUS, NIM diterbitkan)
         end
     end
