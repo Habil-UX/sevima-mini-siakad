@@ -1,0 +1,54 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.database import Base, SessionLocal, engine
+from app.routers.pmb import router as pmb_router
+from app.services.pmb_service import seed_default_program_studi
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_default_program_studi(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(
+    title="SEVIMA-Mini Academic System — Modul PMB",
+    description="REST API Penerimaan Mahasiswa Baru (PMB) dengan Generator NIM Thread-Safe & Idempotent.",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    errors = [
+        {
+            "field": ".".join(str(loc) for loc in err.get("loc", [])),
+            "message": err.get("msg", "Invalid input"),
+        }
+        for err in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        content={"detail": "Validasi input gagal", "errors": errors},
+    )
+
+
+app.include_router(pmb_router)
+
+
+@app.get("/", tags=["Health"])
+def health_check() -> dict[str, str]:
+    return {"status": "ok", "module": "PMB"}
+
