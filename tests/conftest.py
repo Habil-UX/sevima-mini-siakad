@@ -10,6 +10,7 @@ from app.database import Base, get_db
 from app.main import app
 from app.services.krs_manager import seed_default_krs_data
 from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
+from app.services.scheduling_service import seed_default_jadwal_data
 
 
 @pytest.fixture()
@@ -36,6 +37,7 @@ def db_session() -> Generator[Session, None, None]:
     seed_default_program_studi(db)
     seed_default_jalur_masuk(db)
     seed_default_krs_data(db)
+    seed_default_jadwal_data(db, include_intentional_conflicts=True)
     try:
         yield db
     finally:
