@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>SEVIMA-Mini — Form Input Nilai Dosen</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; margin: 24px; background: #f8fafc; color: #1e293b; }
+    .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 18px; max-width: 720px; }
+    h1 { color: #0f4c81; margin-top: 0; }
+    label { display: block; margin-top: 10px; font-weight: 600; font-size: 13px; }
+    input, select { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 5px; box-sizing: border-box; }
+    button { margin-top: 14px; background: #0f4c81; color: #fff; border: none; padding: 10px 16px; border-radius: 5px; cursor: pointer; }
+    .msg { margin-top: 12px; padding: 10px; border-radius: 5px; display: none; }
+    .ok { background: #dcfce7; color: #166534; }
+    .err { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Form Input &amp; Edit Nilai Dosen</h1>
+    <p>Presensi mahasiswa minimal <strong>75%</strong>. Alasan perubahan wajib diisi saat mengedit nilai yang sudah ada.</p>
+    <label>ID Dosen Pengampu (Header X-Dosen-Id)</label>
+    <input id="dosenId" type="number" value="1" />
+    <label>ID Kelas</label>
+    <input id="kelasId" type="number" value="1" />
+    <label>NIM Mahasiswa</label>
+    <input id="nim" type="text" placeholder="Contoh: 2026001-0001" />
+    <label>Nilai Huruf (A-E)</label>
+    <select id="huruf">
+      <option value="A">A (4.00)</option>
+      <option value="B">B (3.00)</option>
+      <option value="C">C (2.00)</option>
+      <option value="D">D (1.00)</option>
+      <option value="E">E (0.00)</option>
+    </select>
+    <label>Alasan Perubahan (Wajib saat Edit)</label>
+    <input id="reason" type="text" placeholder="Contoh: Koreksi nilai UAS" />
+    <button onclick="submitGrade()">Simpan Nilai</button>
+    <div id="result" class="msg"></div>
+  </div>
+  <script>
+    async function submitGrade() {
+      const dosenId = document.getElementById("dosenId").value;
+      const kelasId = document.getElementById("kelasId").value;
+      const nim = document.getElementById("nim").value;
+      const huruf = document.getElementById("huruf").value;
+      const reason = document.getElementById("reason").value || null;
+      const res = await fetch(`/api/grades/kelas/${kelasId}/nilai/${nim}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Dosen-Id": dosenId },
+        body: JSON.stringify({ huruf, reason })
+      });
+      const data = await res.json();
+      const box = document.getElementById("result");
+      box.style.display = "block";
+      box.className = res.ok ? "msg ok" : "msg err";
+      box.textContent = res.ok
+        ? `Tersimpan! Nilai=${data.nilai}, IPK terbaru=${data.ipk}`
+        : `Error (${res.status}): ${data.detail}`;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Transkrip Akademik — {{ biodata.nim }}</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    body { font-family: 'Georgia', 'Times New Roman', serif; color: #1e293b; margin: 0; padding: 16px; background: #fff; }
+    .frame { border: 3px double #0f4c81; padding: 20px 24px; max-width: 780px; margin: 0 auto; }
+    .header { display: flex; align-items: center; border-bottom: 2px solid #0f4c81; padding-bottom: 12px; margin-bottom: 16px; }
+    .logo { width: 58px; height: 58px; border-radius: 50%; background: #0f4c81; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; margin-right: 16px; }
+    .header-text h1 { margin: 0; font-size: 18px; color: #0f4c81; letter-spacing: 1px; }
+    .header-text p { margin: 2px 0 0; font-size: 12px; color: #475569; }
+    .title { text-align: center; font-size: 16px; font-weight: bold; letter-spacing: 2px; margin: 12px 0; color: #0f172a; }
+    .biodata { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12.5px; }
+    .biodata td { padding: 3px 6px; }
+    .sem-title { font-size: 13px; font-weight: bold; color: #0f4c81; margin: 12px 0 4px; }
+    table.grades { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 8px; }
+    table.grades th, table.grades td { border: 1px solid #94a3b8; padding: 5px 8px; }
+    table.grades th { background: #0f4c81; color: #fff; text-align: left; }
+    table.grades td.num { text-align: center; }
+    .summary { margin-top: 16px; border-top: 2px solid #0f4c81; padding-top: 10px; display: flex; justify-content: space-between; font-size: 13px; }
+    .signature { text-align: center; width: 220px; margin-top: 18px; margin-left: auto; font-size: 12px; }
+    .sig-line { margin-top: 48px; border-top: 1px solid #1e293b; padding-top: 4px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="header">
+      <div class="logo">SM</div>
+      <div class="header-text">
+        <h1>UNIVERSITAS SEVIMA MINI</h1>
+        <p>{{ biodata.fakultas }} &mdash; Program Studi {{ biodata.program_studi }}</p>
+      </div>
+    </div>
+
+    <div class="title">TRANSKRIP AKADEMIK</div>
+
+    <table class="biodata">
+      <tr>
+        <td style="width:18%;"><strong>NIM</strong></td><td style="width:32%;">: {{ biodata.nim }}</td>
+        <td style="width:20%;"><strong>Program Studi</strong></td><td>: {{ biodata.program_studi }}</td>
+      </tr>
+      <tr>
+        <td><strong>Nama</strong></td><td>: {{ biodata.nama_lengkap }}</td>
+        <td><strong>Angkatan</strong></td><td>: {{ biodata.angkatan }}</td>
+      </tr>
+    </table>
+
+    {% for sem in semesters %}
+    <div class="sem-title">Semester {{ sem.semester }} (IPS: {{ sem.ips }})</div>
+    <table class="grades">
+      <thead>
+        <tr>
+          <th style="width:14%;">Kode MK</th>
+          <th>Nama Mata Kuliah</th>
+          <th style="width:10%; text-align:center;">SKS</th>
+          <th style="width:10%; text-align:center;">Nilai</th>
+          <th style="width:14%; text-align:center;">Mutu</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for mk in sem.courses %}
+        <tr>
+          <td>{{ mk.kode_mk }}</td>
+          <td>{{ mk.nama_mk }}</td>
+          <td class="num">{{ mk.sks }}</td>
+          <td class="num">{{ mk.nilai }}</td>
+          <td class="num">{{ mk.mutu }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endfor %}
+
+    <div class="summary">
+      <div>
+        <div><strong>Total SKS Lulus:</strong> {{ summary.total_sks_lulus }} SKS</div>
+        <div><strong>Indeks Prestasi Kumulatif (IPK):</strong> {{ summary.ipk }}</div>
+        <div><strong>Predikat Kelulusan:</strong> {{ summary.predikat }}</div>
+      </div>
+    </div>
+
+    <div class="signature">
+      <div>Mengetahui,</div>
+      <div>Dekan {{ biodata.fakultas }}</div>
+      <div class="sig-line">Prof. Dr. Dekan Akademik, M.Kom.</div>
+    </div>
+  </div>
+</body>
+</html>

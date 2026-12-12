@@ -6,13 +6,17 @@ from fastapi.responses import JSONResponse
 
 from app.database import Base, SessionLocal, engine
 from app.observers.schedule_observer import create_default_schedule_subject
+from app.routers.grades import dosen_form_router as grades_form_router
+from app.routers.grades import router as grades_router
 from app.routers.krs import router as krs_router
 from app.routers.pmb import router as pmb_router
 from app.routers.schedules import dashboard_router as schedules_dashboard_router
 from app.routers.schedules import router as schedules_router
+from app.services.grade_exceptions import GradeError
 from app.services.krs_exceptions import KRSError
 from app.services.krs_manager import seed_default_krs_data
 from app.services.pmb_service import seed_default_jalur_masuk, seed_default_program_studi
+from app.services.presensi_port import DictPresensiStub
 from app.services.scheduling_exceptions import SchedulingError
 from app.services.scheduling_service import seed_default_jadwal_data
 
@@ -29,10 +33,11 @@ async def lifespan(fastapi_app: FastAPI):
     finally:
         db.close()
 
-    # Wire Observer Pattern SEKALI saat startup aplikasi (bukan di request handler)
+    # Wire Observer Pattern & PresensiPort stub SEKALI saat startup aplikasi
     subject, channels = create_default_schedule_subject(SessionLocal)
     fastapi_app.state.schedule_subject = subject
     fastapi_app.state.notification_channels = channels
+    fastapi_app.state.presensi_port = DictPresensiStub()
     yield
 
 
@@ -79,10 +84,20 @@ async def scheduling_exception_handler(
     )
 
 
+@app.exception_handler(GradeError)
+async def grade_exception_handler(_request: Request, exc: GradeError) -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message},
+    )
+
+
 app.include_router(pmb_router)
 app.include_router(krs_router)
 app.include_router(schedules_router)
 app.include_router(schedules_dashboard_router)
+app.include_router(grades_router)
+app.include_router(grades_form_router)
 
 
 @app.get("/", tags=["Health"])
