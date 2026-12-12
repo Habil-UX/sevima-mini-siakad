@@ -1,0 +1,37 @@
+flowchart LR
+    %% =========================================================
+    %% SEVIMA-Mini Academic System - Use Case Diagram v1 (Draft)
+    %% =========================================================
+
+    %% Actors
+    MHS(["👤 Mahasiswa"])
+    DSN(["👤 Dosen"])
+    ADM(["👤 Admin Akademik"])
+    PMB(["🖥️ Sistem PMB"])
+
+    subgraph SIAKAD["Sistem Informasi Akademik (SEVIMA-Mini)"]
+        UC1(("Daftar Kuliah / PMB"))
+        UC2(("Isi / Pendaftaran KRS"))
+        UC3(("Validasi Prasyarat & Batas SKS"))
+        UC4(("Approve KRS"))
+        UC5(("Input Nilai"))
+        UC6(("Generate Transkrip"))
+        UC7(("Kelola Jadwal"))
+        UC8(("Pembayaran SPP / Pendaftaran"))
+        UC9(("Cetak Kartu Ujian"))
+    end
+
+    %% Actor Associations
+    PMB --> UC1
+    MHS --> UC2
+    MHS --> UC6
+    MHS --> UC8
+    DSN --> UC4
+    DSN --> UC5
+    ADM --> UC7
+    ADM --> UC8
+
+    %% Include & Extend Relations (Initial Draft)
+    UC2 -. "<<include>>" .-> UC3
+    UC9 -. "<<extend>>" .-> UC4
+    UC9 -. "<<extend>>" .-> UC8
